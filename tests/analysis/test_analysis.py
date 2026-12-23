@@ -51,3 +51,20 @@ def test_trend_insufficient_and_invalid():
     with pytest.raises(ValueError):
         TrendAnalyzer().analyze(bad)
 
+
+def test_volatility_normal_and_high():
+    assert VolatilityAnalyzer().analyze(noisy())["classification"] == "normal"
+    rng = np.random.default_rng(2)
+    sigma = np.r_[np.full(250, 0.0002), np.full(50, 0.003)]
+    d = make(1.1 + np.cumsum(rng.normal(0, 1, 300) * sigma))
+    assert VolatilityAnalyzer().analyze(d)["classification"] == "high"
+
+
+def test_volatility_errors():
+    assert VolatilityAnalyzer().analyze(make(np.linspace(1, 1.1, 20)))["status"] == "insufficient_data"
+    bad = make(np.linspace(1, 1.1, 300)); bad.loc[5, "high"] = 0.5
+    with pytest.raises(ValueError):
+        VolatilityAnalyzer().analyze(bad)
+    flat = VolatilityAnalyzer().analyze(make(np.full(300, 1.1)))
+    assert flat["classification"] == "unavailable"
+
