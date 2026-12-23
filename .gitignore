@@ -1,3 +1,40 @@
+# Python bytecode & caches
 __pycache__/
+*.py[cod]
+*$py.class
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+.coverage.*
+coverage.json
+
+# Virtual environments
+venv/
 .venv/
+
+# Secrets & local environment files (NEVER commit credentials)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+*.jks
+*.kdbx
+secrets/
+
+# Logs & local database artifacts
+*.log
+*.sqlite*
+
+# Build & frontend artifacts
+dist/
+build/
+node_modules/
+
+# Trained ML model binaries (keep directory tracked via .gitkeep)
+models/trained_models/*
+!models/trained_models/.gitkeep
