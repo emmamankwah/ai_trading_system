@@ -926,3 +926,11 @@ The result will be a complete end-to-end software engineering project demonstrat
 **Execution Environment:** Paper Trading
 
 *Building intelligent financial software through data, machine learning and engineering.*
+---
+
+## Quick Start (analysis modules)
+
+```powershell
+./build.ps1   # install deps, run tests, run demo
+```
+
