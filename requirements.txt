@@ -1,3 +1,6 @@
-pandas
-numpy
-pytest
+# Core cross-platform dependencies (Linux CI + Windows local dev)
+# Windows-only MT5 gateway dependencies live in requirements-mt5.txt.
+numpy>=2.1.0,<3.0.0
+pandas>=2.2.3,<3.0.0
+pytest>=8.3.0,<9.0.0
+pytest-cov>=6.0.0,<7.0.0
