@@ -35,3 +35,19 @@ def test_macd_bollinger_atr():
     assert (bb.upper >= bb.middle).all() and (bb.middle >= bb.lower).all()
     assert atr(d.high, d.low, d.close).iloc[-1] > 0
 
+
+def test_trend_strong_bullish_and_bearish():
+    up = TrendAnalyzer().analyze(make(np.linspace(1.05, 1.10, 300)))
+    assert (up["trend"], up["strength"]) == ("bullish", "strong")
+    down = TrendAnalyzer().analyze(make(np.linspace(1.10, 1.05, 300)))
+    assert (down["trend"], down["strength"]) == ("bearish", "strong")
+
+
+def test_trend_insufficient_and_invalid():
+    assert TrendAnalyzer().analyze(make(np.linspace(1, 1.1, 50)))["status"] == "insufficient_data"
+    with pytest.raises(ValueError):
+        TrendAnalyzer().analyze(pd.DataFrame({"high": [1]}))
+    bad = make(np.linspace(1, 1.1, 300)); bad.loc[3, "close"] = np.nan
+    with pytest.raises(ValueError):
+        TrendAnalyzer().analyze(bad)
+
