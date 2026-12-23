@@ -68,3 +68,11 @@ def test_volatility_errors():
     flat = VolatilityAnalyzer().analyze(make(np.full(300, 1.1)))
     assert flat["classification"] == "unavailable"
 
+
+def test_market_conditions():
+    res = MarketConditionsAnalyzer().analyze(make(np.linspace(1.05, 1.10, 300)))
+    assert res["status"] == "success" and res["market_direction"] == "bullish"
+    assert res["market_condition"] in {"strong_bullish", "unstable"}
+    short = MarketConditionsAnalyzer().analyze(make(np.linspace(1, 1.1, 50)))
+    assert short["status"] == "insufficient_data" and short["failed_component"] == "trend"
+
