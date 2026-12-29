@@ -1,0 +1,64 @@
+"""Zone-scoped Pydantic BaseSettings (Harmonized C2: no single mega-settings class)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.domain.enums import ExecutionMode
+
+
+class RiskEngineSettings(BaseSettings):
+    """Settings scoped strictly to Trust Zone 3 (Deterministic Risk Engine)."""
+
+    model_config = SettingsConfigDict(env_prefix="RISK_", extra="ignore")
+
+    policy_path: Path = Path("config/risk_policy.yaml")
+    kill_switch_sentinel_path: Path = Path(r"C:\ProgramData\ai_forex\KILL_SWITCH.LOCK")
+    signing_key_id: str = "demo-key-v1"
+    signing_private_key_b64: SecretStr | None = None
+    database_url: SecretStr | None = None
+
+
+class ExecutionCoreSettings(BaseSettings):
+    """Settings scoped strictly to Trust Zone 3 (Order Manager / Paper Simulator)."""
+
+    model_config = SettingsConfigDict(env_prefix="EXEC_", extra="ignore")
+
+    execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM
+    database_url: SecretStr | None = None
+    mt5_gateway_url: str = "http://127.0.0.1:8787"
+
+
+class ApiControlSettings(BaseSettings):
+    """Settings scoped strictly to Trust Zone 6 (FastAPI Control Plane)."""
+
+    model_config = SettingsConfigDict(env_prefix="API_", extra="ignore")
+
+    app_env: Literal["local_dev", "staging"] = "local_dev"
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+    execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM
+    live_trading_enabled: Literal[False] = False
+    runtime_llm_enabled: Literal[False] = False
+    allowed_origins: list[str] = Field(
+        default_factory=lambda: ["http://127.0.0.1:5173", "https://127.0.0.1:5173"]
+    )
+    database_url: SecretStr | None = None
+    kill_switch_sentinel_path: Path = Path(r"C:\ProgramData\ai_forex\KILL_SWITCH.LOCK")
+    session_secret: SecretStr | None = None
+    operator_username: str = "operator"
+    operator_password_hash: SecretStr | None = None
+    viewer_username: str = "viewer"
+    viewer_password_hash: SecretStr | None = None
+
+    @field_validator("host")
+    @classmethod
+    def enforce_loopback_in_local_dev(cls, value: str) -> str:
+        # Phase 1 default: local-only loopback binding (ADR-001 §4).
+        if value not in {"127.0.0.1", "::1", "localhost"}:
+            raise ValueError("API_HOST must be loopback (127.0.0.1) in Phase 1")
+        return value
