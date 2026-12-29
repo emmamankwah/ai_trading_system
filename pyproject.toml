@@ -72,6 +72,7 @@ ignore_missing_imports = true
 
 [tool.importlinter]
 root_package = "app"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Domain has no internal app dependencies"
@@ -96,3 +97,9 @@ name = "API never imports MetaTrader5"
 type = "forbidden"
 source_modules = ["app.api"]
 forbidden_modules = ["MetaTrader5"]
+
+[[tool.importlinter.contracts]]
+name = "Analysis and market_data never import MetaTrader5 or API"
+type = "forbidden"
+source_modules = ["app.analysis", "app.market_data"]
+forbidden_modules = ["MetaTrader5", "app.api"]
