@@ -1,0 +1,36 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from '@/components/Layout';
+import { AnalyticsPage } from '@/pages/AnalyticsPage';
+import { IntelligencePage } from '@/pages/IntelligencePage';
+import { LoginPage } from '@/pages/LoginPage';
+import { MarketsPage } from '@/pages/MarketsPage';
+import { OverviewPage } from '@/pages/OverviewPage';
+import { PositionsPage } from '@/pages/PositionsPage';
+import { RiskPage } from '@/pages/RiskPage';
+import { SystemPage } from '@/pages/SystemPage';
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<Layout />}>
+        <Route path="/" element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/markets" element={<MarketsPage />} />
+        <Route path="/intelligence" element={<IntelligencePage />} />
+        <Route path="/risk" element={<RiskPage />} />
+        <Route path="/positions" element={<PositionsPage />} />
+        <Route path="/analytics" element={<AnalyticsPage />} />
+        <Route path="/system" element={<SystemPage />} />
+        <Route
+          path="*"
+          element={
+            <div className="rounded-md border border-[#2A3444] bg-[#121821] p-6 text-sm text-[#9AA7B4]">
+              404 — Route not found. Use the side navigation to return to Command Center.
+            </div>
+          }
+        />
+      </Route>
+    </Routes>
+  );
+}
