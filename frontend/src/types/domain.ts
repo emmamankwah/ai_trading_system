@@ -281,4 +281,57 @@ export interface AuditEvent {
   record_hash: string;
 }
 
+export interface Candle {
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  open_time_utc: UtcIso;
+  open: DecimalString;
+  high: DecimalString;
+  low: DecimalString;
+  close: DecimalString;
+  tick_volume: number;
+  spread_open_pts: number | null;
+  spread_max_pts: number | null;
+  spread_close_pts: number | null;
+  spread_quality: string;
+  is_complete: boolean;
+  is_session_gap: boolean;
+}
+
+export interface TechnicalAnalysisView {
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  status: 'ok' | 'insufficient_data';
+  bars_available: number;
+  bars_required: number;
+  analyzer_version: string;
+  candle_open_time_utc: UtcIso | null;
+  trend: string | null;
+  trend_strength: string | null;
+  volatility_class: string | null;
+  market_condition: string | null;
+}
+
+export interface CalendarEvent {
+  event_id: string;
+  provider: string;
+  currency: string;
+  category: string;
+  impact: string;
+  title: string;
+  scheduled_time_utc: UtcIso;
+  blackout_start_utc: UtcIso | null;
+  blackout_end_utc: UtcIso | null;
+  actual: string | null;
+  forecast: string | null;
+  previous: string | null;
+}
+
+export interface SessionState {
+  as_of_utc: UtcIso;
+  active_sessions: ('SYDNEY' | 'TOKYO' | 'LONDON' | 'NEW_YORK')[];
+  stale_regime: 'ACTIVE_5S' | 'OFFPEAK_15S';
+  active_blackout: { kind: string; label: string; ends_at_utc: UtcIso } | null;
+}
+
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
