@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CandlestickChart } from '@/components/CandlestickChart';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import {
   useCalendarEvents,
@@ -128,9 +129,11 @@ export function MarketsPage() {
               detail="TradingView Lightweight Charts renders Bid OHLC, EMA 20/50/200, Bollinger Bands, and S/R zones once market bars arrive."
             />
           ) : (
-            <div className="text-xs text-[#9AA7B4]">
-              Loaded {candles.data?.length ?? 0} completed {tf} bar(s) for {selectedSymbol}.
-            </div>
+            <CandlestickChart
+              candles={candles.data ?? []}
+              symbol={selectedSymbol}
+              timeframe={tf}
+            />
           )}
         </section>
       </div>
