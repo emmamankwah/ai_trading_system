@@ -3,6 +3,8 @@ import { apiFetch } from '@/lib/api';
 import type {
   AlertItem,
   AuditEvent,
+  CalendarEvent,
+  Candle,
   ClosedTrade,
   HitlApproval,
   Instrument,
@@ -15,7 +17,10 @@ import type {
   RiskDecisionSummary,
   RiskPolicyView,
   SessionInfo,
+  SessionState,
   SystemHealth,
+  TechnicalAnalysisView,
+  Timeframe,
 } from '@/types/domain';
 
 export function useSessionMe() {
@@ -172,6 +177,53 @@ export function useAuditEvents(correlationId?: string | null) {
       apiFetch<{ items: AuditEvent[]; next_cursor: string | null }>(`/api/v1/audit/events${qs}`, {
         producerPhase: 'Phase 1',
       }),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useMarketSession() {
+  return useQuery({
+    queryKey: ['market', 'session'],
+    queryFn: () =>
+      apiFetch<SessionState>('/api/v1/market/session', { producerPhase: 'Phase 2' }),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+export function useMarketCandles(symbol: string, timeframe: Timeframe, limit = 300) {
+  return useQuery({
+    queryKey: ['market', 'candles', symbol, timeframe, limit],
+    queryFn: () =>
+      apiFetch<Candle[]>(
+        `/api/v1/market/candles?symbol=${encodeURIComponent(symbol)}&timeframe=${timeframe}&limit=${limit}`,
+        { producerPhase: 'Phase 2' },
+      ),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useMarketAnalysis(symbol: string, timeframe: Timeframe) {
+  return useQuery({
+    queryKey: ['market', 'analysis', symbol, timeframe],
+    queryFn: () =>
+      apiFetch<TechnicalAnalysisView>(
+        `/api/v1/market/analysis/${encodeURIComponent(symbol)}?timeframe=${timeframe}`,
+        { producerPhase: 'Phase 2' },
+      ),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useCalendarEvents() {
+  return useQuery({
+    queryKey: ['calendar', 'events'],
+    queryFn: () =>
+      apiFetch<CalendarEvent[]>('/api/v1/calendar/events', { producerPhase: 'Phase 2' }),
     staleTime: 60_000,
     retry: false,
   });
