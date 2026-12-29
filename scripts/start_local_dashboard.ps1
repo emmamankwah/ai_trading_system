@@ -1,0 +1,32 @@
+<#
+.SYNOPSIS
+    Start the local AI Forex FastAPI backend (127.0.0.1:8000) and React dashboard (127.0.0.1:5173).
+    Zero hardcoded credentials: reads API_OPERATOR_PASSWORD_HASH from env or prompts securely.
+#>
+$ErrorActionPreference = 'Stop'
+
+if (-not $env:API_OPERATOR_PASSWORD_HASH) {
+    $sec = Read-Host -Prompt 'Enter a temporary local operator password (not saved to disk)' -AsSecureString
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+    try {
+        $plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+        $env:API_OPERATOR_PASSWORD_HASH = $plain | & .venv\Scripts\python -c "import sys; from app.api.auth import hash_password; print(hash_password(sys.stdin.read().strip()))"
+    } finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+    }
+}
+
+Write-Host 'Starting FastAPI Control Plane on http://127.0.0.1:8000 (DEMO / PAPER ONLY)...'
+$api = Start-Process -FilePath '.venv\Scripts\python.exe' `
+    -ArgumentList '-m', 'uvicorn', 'app.api.app:create_app', '--factory', '--host', '127.0.0.1', '--port', '8000' `
+    -PassThru
+
+Write-Host 'Starting React Dashboard on http://127.0.0.1:5173 ...'
+$ui = Start-Process -FilePath 'cmd.exe' `
+    -ArgumentList '/c', 'cd frontend && npm run dev' `
+    -PassThru
+
+Write-Host ''
+Write-Host 'Dashboard live at : http://127.0.0.1:5173/overview'
+Write-Host 'API docs live at  : http://127.0.0.1:8000/docs'
+Write-Host "PIDs -> FastAPI: $($api.Id) | Vite: $($ui.Id)"
