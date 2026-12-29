@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.api.auth import AuthService, SessionRecord, require_operator
+from app.api.ws import WsConnectionHub
 from app.domain.events import InvalidTransitionError, SafetyInvariantError
 from app.domain.risk import (
     KillSwitchRearmRequest,
@@ -30,15 +31,16 @@ def get_rearm_preflight(request: Request) -> RearmPreflightDTO:
 
 
 @router.post("/kill-switch/trip", response_model=KillSwitchStatusDTO)
-def trip_kill_switch(
+async def trip_kill_switch(
     body: KillSwitchTripRequest,
     request: Request,
     session: SessionRecord = Depends(require_operator),  # noqa: B008
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> KillSwitchStatusDTO:
     ks: KillSwitchController = request.app.state.kill_switch
+    hub: WsConnectionHub = request.app.state.ws_hub
     try:
-        return ks.trip(
+        updated = ks.trip(
             target_state=body.target_state,
             actor_id=session.user.username,
             trigger_source="operator_api",
@@ -47,10 +49,12 @@ def trip_kill_switch(
         )
     except (SafetyInvariantError, InvalidTransitionError) as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    await hub.broadcast("dashboard", "system.killswitch.changed", updated.model_dump(mode="json"))
+    return updated
 
 
 @router.post("/kill-switch/rearm", response_model=KillSwitchStatusDTO)
-def rearm_kill_switch(
+async def rearm_kill_switch(
     body: KillSwitchRearmRequest,
     request: Request,
     session: SessionRecord = Depends(require_operator),  # noqa: B008
@@ -63,8 +67,9 @@ def rearm_kill_switch(
             detail="Fresh single-use step-up re-authentication required (/api/v1/auth/reauth)",
         )
     ks: KillSwitchController = request.app.state.kill_switch
+    hub: WsConnectionHub = request.app.state.ws_hub
     try:
-        return ks.rearm(
+        updated = ks.rearm(
             actor_id=session.user.username,
             note=body.note,
             phrase=body.phrase,
@@ -74,3 +79,5 @@ def rearm_kill_switch(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         ) from exc
+    await hub.broadcast("dashboard", "system.killswitch.changed", updated.model_dump(mode="json"))
+    return updated
