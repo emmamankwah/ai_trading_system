@@ -15,6 +15,7 @@ import { InspectorDrawer } from '@/components/InspectorDrawer';
 import { KillSwitchRearmDialog } from '@/components/KillSwitchRearmDialog';
 import { KillSwitchTripDialog } from '@/components/KillSwitchTripDialog';
 import { SafetyHeader } from '@/components/SafetyHeader';
+import { DashboardWsClient } from '@/lib/ws';
 import {
   useKillSwitch,
   useOpenPositions,
@@ -47,6 +48,19 @@ export function Layout() {
   const killSwitch = useKillSwitch(degraded);
   const session = useSessionMe();
   const openPositions = useOpenPositions();
+
+  // Start live WebSocket clients for dashboard and market channels when authenticated
+  useEffect(() => {
+    if (!session.data) return;
+    const dashboardWs = new DashboardWsClient('dashboard');
+    const marketWs = new DashboardWsClient('market');
+    dashboardWs.start();
+    marketWs.start();
+    return () => {
+      dashboardWs.stop();
+      marketWs.stop();
+    };
+  }, [session.data]);
 
   // Ctrl+Shift+K opens Kill Switch trip dialog (never auto-submits)
   useEffect(() => {
