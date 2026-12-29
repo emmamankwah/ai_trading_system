@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0B0F14;
+  --surface-1: #121821;
+  --surface-2: #1A2230;
+  --border: #2A3444;
+  --text-primary: #E6EDF3;
+  --text-secondary: #9AA7B4;
+  --text-muted: #7D8A99;
+  --positive: #3FB950;
+  --negative: #F85149;
+  --warning: #D29922;
+  --info: #58A6FF;
+  --focus-ring: #58A6FF;
+  --demo-badge-bg: #F2C94C;
+  --demo-badge-fg: #1A1300;
+  --kill-bg: #B62324;
+  --kill-fg: #FFFFFF;
+  --kill-bg-hover: #D1242F;
+  --chart-backtest: #A371F7;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text-primary);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media print {
+  body::after {
+    content: "DEMO DATA — NOT REAL MONEY";
+    position: fixed;
+    bottom: 8px;
+    right: 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1A1300;
+    background: #F2C94C;
+    padding: 4px 8px;
+    border-radius: 4px;
+  }
+}
