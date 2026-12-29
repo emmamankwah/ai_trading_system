@@ -14,15 +14,20 @@ from app.api.routes_auth import router as auth_router
 from app.api.routes_market import router as market_router
 from app.api.routes_safety import router as safety_router
 from app.api.routes_system import router as system_router
+from app.api.routes_trading import router as trading_router
 from app.api.ws import router as ws_router
 from app.core.config import ApiControlSettings
 from app.core.event_bus import AsyncIOEventBus
 from app.db.audit import InMemoryAuditLog
 from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import KillSwitchState, Role
+from app.execution.paper_sim import PaperSimulatorAdapter
 from app.market_data.calendar import EconomicCalendarGuard
 from app.market_data.store import MarketDataStore
+from app.portfolio.manager import PortfolioManager
+from app.risk.engine import DeterministicRiskEngine
 from app.risk.kill_switch import KillSwitchController
+from app.risk.policy import load_risk_policy
 
 
 def create_app(
@@ -74,6 +79,18 @@ def create_app(
     app.state.event_bus = AsyncIOEventBus()
     app.state.market_store = MarketDataStore()
     app.state.calendar_guard = EconomicCalendarGuard()
+    risk_policy = load_risk_policy()
+    risk_engine = DeterministicRiskEngine(
+        policy=risk_policy,
+        kill_switch=ks,
+        execution_mode=cfg.execution_mode,
+    )
+    app.state.risk_engine = risk_engine
+    app.state.paper_sim = PaperSimulatorAdapter(
+        public_key=risk_engine.public_key,
+        kill_switch=ks,
+    )
+    app.state.portfolio_manager = PortfolioManager(execution_mode=cfg.execution_mode)
 
     app.add_middleware(
         CORSMiddleware,
@@ -105,6 +122,7 @@ def create_app(
     # Forbidden endpoints (ZERO POST /api/v1/orders, ZERO PUT /api/v1/risk/policy).
     app.include_router(auth_router)
     app.include_router(market_router)
+    app.include_router(trading_router)
     app.include_router(system_router)
     app.include_router(safety_router)
     app.include_router(ws_router)
