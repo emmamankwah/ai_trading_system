@@ -1,0 +1,186 @@
+import * as Tabs from '@radix-ui/react-tabs';
+import { Download } from 'lucide-react';
+import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
+import { OrderStatusBadge } from '@/components/StatusBadge';
+import { useClosedTrades, useOpenPositions, useOrders, useSessionMe } from '@/hooks/useDashboardData';
+import { sanitizeCsvCell, sanitizeCsvHeaderValue } from '@/lib/decimal';
+import type { ClosedTrade } from '@/types/domain';
+
+export function PositionsPage() {
+  const positions = useOpenPositions();
+  const orders = useOrders();
+  const history = useClosedTrades();
+  const session = useSessionMe();
+
+  function exportClosedTradesCsv(items: ClosedTrade[]) {
+    const user = sanitizeCsvHeaderValue(session.data?.username ?? 'unknown');
+    const nowUtc = new Date().toISOString();
+    const headerComment = `# DEMO_DATA — NOT REAL MONEY — exported ${nowUtc} by ${user} — execution_mode=demo`;
+    const columns = [
+      'data_class',
+      'position_id',
+      'symbol',
+      'side',
+      'lots',
+      'entry_price',
+      'exit_price',
+      'gross_pnl',
+      'commission',
+      'swap',
+      'net_pnl',
+      'close_reason',
+      'opened_at_utc',
+      'closed_at_utc',
+    ];
+    const rows = items.map((t) =>
+      [
+        'DEMO_DATA',
+        t.position_id,
+        t.symbol,
+        t.side,
+        t.lots,
+        t.entry_price,
+        t.exit_price,
+        t.gross_pnl,
+        t.commission,
+        t.swap,
+        t.net_pnl,
+        t.close_reason,
+        t.opened_at_utc,
+        t.closed_at_utc,
+      ]
+        .map((cell) => `"${sanitizeCsvCell(String(cell)).replace(/"/g, '""')}"`)
+        .join(','),
+    );
+    const csv = [headerComment, columns.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aifx_DEMO_DATA_trades_${nowUtc.slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-lg font-semibold text-[#E6EDF3]">
+        Active Positions &amp; Order/Trade History
+      </h1>
+
+      <Tabs.Root defaultValue="open" className="space-y-4">
+        <Tabs.List className="flex gap-2 border-b border-[#2A3444] pb-2">
+          <Tabs.Trigger
+            value="open"
+            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+          >
+            Open Positions ({positions.data?.length ?? 0})
+          </Tabs.Trigger>
+          <Tabs.Trigger
+            value="orders"
+            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+          >
+            Order Lifecycle (10-State)
+          </Tabs.Trigger>
+          <Tabs.Trigger
+            value="history"
+            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+          >
+            Closed Trades
+          </Tabs.Trigger>
+        </Tabs.List>
+
+        <Tabs.Content value="open">
+          {positions.isLoading || positions.error ? (
+            <QueryPanelState
+              isLoading={positions.isLoading}
+              error={positions.error}
+              onRetry={() => void positions.refetch()}
+              title="Open Positions"
+            />
+          ) : positions.data && positions.data.length === 0 ? (
+            <EmptyStateCard message="No open demo positions" />
+          ) : (
+            <div className="rounded-md border border-[#2A3444] bg-[#121821] p-4 text-xs">
+              {positions.data?.map((pos) => (
+                <div
+                  key={pos.position_id}
+                  className="flex items-center justify-between border-b border-[#2A3444]/60 py-2"
+                >
+                  <span className="font-medium">
+                    {pos.symbol} {pos.side} ({pos.remaining_lot} lots)
+                  </span>
+                  <span className="font-mono-num">{pos.unrealized_pnl}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Tabs.Content>
+
+        <Tabs.Content value="orders">
+          {orders.isLoading || orders.error ? (
+            <QueryPanelState
+              isLoading={orders.isLoading}
+              error={orders.error}
+              onRetry={() => void orders.refetch()}
+              title="Order Lifecycle"
+            />
+          ) : orders.data && orders.data.items.length === 0 ? (
+            <EmptyStateCard message="No demo orders recorded yet" />
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <tr>
+                  <th className="py-2">Client ID</th>
+                  <th className="py-2">Pair</th>
+                  <th className="py-2">Side</th>
+                  <th className="py-2 text-right">Lots</th>
+                  <th className="py-2">Status</th>
+                  <th className="py-2">Updated</th>
+                </tr>
+              </thead>
+              <tbody>
+                {orders.data?.items.map((o) => (
+                  <tr key={o.order_id} className="border-b border-[#2A3444]/60">
+                    <td className="py-2 font-mono-num">{o.client_order_id}</td>
+                    <td className="py-2">{o.symbol}</td>
+                    <td className="py-2">{o.side}</td>
+                    <td className="py-2 text-right font-mono-num">{o.volume_lots}</td>
+                    <td className="py-2">
+                      <OrderStatusBadge status={o.status} />
+                    </td>
+                    <td className="py-2 font-mono-num text-[#9AA7B4]">{o.updated_at_utc}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Tabs.Content>
+
+        <Tabs.Content value="history" className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              disabled={!history.data?.items.length}
+              onClick={() => history.data && exportClosedTradesCsv(history.data.items)}
+              className="inline-flex items-center gap-1.5 rounded border border-[#2A3444] bg-[#1A2230] px-3 py-1.5 text-xs text-[#E6EDF3] disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV (DEMO_DATA watermark)
+            </button>
+          </div>
+          {history.isLoading || history.error ? (
+            <QueryPanelState
+              isLoading={history.isLoading}
+              error={history.error}
+              onRetry={() => void history.refetch()}
+              title="Closed Trade History"
+            />
+          ) : history.data && history.data.items.length === 0 ? (
+            <EmptyStateCard message="No closed demo trades yet" />
+          ) : null}
+        </Tabs.Content>
+      </Tabs.Root>
+    </div>
+  );
+}
