@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -12,9 +13,45 @@ from app.api.auth import AuthService
 router = APIRouter(tags=["websocket"])
 
 
+class WsConnectionHub:
+    """Tracks authenticated WebSocket clients for live dashboard event broadcast."""
+
+    def __init__(self) -> None:
+        self._channels: dict[str, set[WebSocket]] = {"dashboard": set(), "market": set()}
+        self._seq = 0
+
+    def register(self, channel: str, ws: WebSocket) -> None:
+        self._channels.setdefault(channel, set()).add(ws)
+
+    def unregister(self, channel: str, ws: WebSocket) -> None:
+        self._channels.get(channel, set()).discard(ws)
+
+    async def broadcast(self, channel: str, event_type: str, payload: dict[str, Any]) -> None:
+        clients = list(self._channels.get(channel, ()))
+        if not clients:
+            return
+        seq: int | None = None
+        if channel == "dashboard":
+            self._seq += 1
+            seq = self._seq
+        envelope = {
+            "channel": channel,
+            "type": event_type,
+            "seq": seq,
+            "sent_at_utc": datetime.now(UTC).isoformat(),
+            "payload": payload,
+        }
+        for ws in clients:
+            try:
+                await ws.send_json(envelope)
+            except Exception:
+                self.unregister(channel, ws)
+
+
 async def _handle_ws(websocket: WebSocket, channel: str) -> None:
     await websocket.accept()
     auth_service: AuthService = websocket.app.state.auth_service
+    hub: WsConnectionHub = websocket.app.state.ws_hub
     try:
         raw = await asyncio.wait_for(websocket.receive_json(), timeout=5.0)
     except (TimeoutError, ValueError, WebSocketDisconnect):
@@ -34,6 +71,7 @@ async def _handle_ws(websocket: WebSocket, channel: str) -> None:
         await websocket.close(code=4401)
         return
 
+    hub.register(channel, websocket)
     await websocket.send_json(
         {
             "channel": channel,
@@ -58,6 +96,8 @@ async def _handle_ws(websocket: WebSocket, channel: str) -> None:
             )
     except WebSocketDisconnect:
         return
+    finally:
+        hub.unregister(channel, websocket)
 
 
 @router.websocket("/ws/v1/dashboard")
