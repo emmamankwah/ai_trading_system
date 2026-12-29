@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, HelpCircle, Lock, Pause, ShieldAlert, Square } from 'lucide-react';
+import { HealthBadge } from '@/components/StatusBadge';
+import { useAppStore } from '@/stores/appStore';
+import type { KillSwitchStatus, SessionInfo, SystemHealth } from '@/types/domain';
+
+interface Props {
+  health: SystemHealth | undefined;
+  killSwitch: KillSwitchStatus | undefined;
+  session: SessionInfo | undefined;
+  onOpenTrip: () => void;
+  onOpenRearm: () => void;
+}
+
+export function SafetyHeader({
+  health,
+  killSwitch,
+  session,
+  onOpenTrip,
+  onOpenRearm,
+}: Props) {
+  const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
+  const offsetWarning = useAppStore((s) => s.offsetWarning);
+  const [utcTime, setUtcTime] = useState(() => new Date().toISOString().slice(11, 19));
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const corrected = new Date(Date.now() + serverOffsetMs);
+      setUtcTime(corrected.toISOString().slice(11, 19));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [serverOffsetMs]);
+
+  const isOperator = session?.role === 'operator' || !session; // Allow trip attempt if unauthenticated/local; server enforces RBAC
+  const ksState = killSwitch?.state ?? 'UNKNOWN';
+
+  function renderExecutionPill() {
+    if (!health) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded border border-[#7D8A99]/40 px-2 py-0.5 text-xs text-[#9AA7B4]">
+          <HelpCircle className="h-3 w-3" aria-hidden="true" /> MODE UNKNOWN
+        </span>
+      );
+    }
+    if (health.execution_mode === 'paper_sim') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded border border-[#58A6FF]/50 bg-[#58A6FF]/10 px-2 py-0.5 text-xs font-medium text-[#58A6FF]">
+          ◇ PAPER SIMULATOR
+        </span>
+      );
+    }
+    if (health.execution_mode === 'demo_mt5' && health.demo_verified) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded border border-[#3FB950]/50 bg-[#3FB950]/10 px-2 py-0.5 text-xs font-medium text-[#3FB950]">
+          ◉ MT5 DEMO VERIFIED
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded border border-[#F85149]/50 bg-[#F85149]/10 px-2 py-0.5 text-xs font-medium text-[#F85149]">
+        ⚠ MT5 DEMO — UNVERIFIED
+      </span>
+    );
+  }
+
+  function renderKillButton() {
+    if (ksState === 'LOCKED_OUT') {
+      return (
+        <button
+          type="button"
+          onClick={onOpenRearm}
+          disabled={!isOperator}
+          className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+        >
+          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+          HALTED [LOCKED_OUT] · Re-arm…
+        </button>
+      );
+    }
+    if (ksState === 'HALT_NEW_ENTRIES') {
+      return (
+        <button
+          type="button"
+          onClick={onOpenTrip}
+          disabled={!isOperator}
+          className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+        >
+          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+          HALTED [HALT_NEW_ENTRIES]
+        </button>
+      );
+    }
+    if (ksState === 'EMERGENCY_FLATTEN') {
+      return (
+        <span className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white">
+          <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+          HALTED [EMERGENCY_FLATTEN]
+        </span>
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={onOpenTrip}
+        disabled={!isOperator}
+        className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+      >
+        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+        {ksState === 'ARMED'
+          ? 'EMERGENCY KILL SWITCH · TRADING ARMED [DEMO]'
+          : 'EMERGENCY KILL SWITCH · STATE UNKNOWN'}
+      </button>
+    );
+  }
+
+  return (
+    <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-[#2A3444] bg-[#1A2230] px-3">
+      <div className="flex items-center gap-2.5">
+        <span className="inline-flex items-center gap-1.5 rounded bg-[#F2C94C] px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#1A1300]">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+          DEMO MODE ONLY — NO REAL MONEY
+        </span>
+        {renderExecutionPill()}
+      </div>
+
+      <div className="hidden items-center gap-4 text-xs text-[#9AA7B4] lg:flex">
+        <span className="font-mono-num text-[#E6EDF3]">
+          {utcTime} UTC {offsetWarning ? '⚠' : ''}
+        </span>
+        <div className="flex items-center gap-3">
+          <Link to="/system?component=mt5">
+            <HealthBadge level={health?.leds.mt5 ?? 'UNKNOWN'} label="MT5" />
+          </Link>
+          <Link to="/system?component=feed">
+            <HealthBadge level={health?.leds.feed ?? 'UNKNOWN'} label="Feed" />
+          </Link>
+          <Link to="/system?component=db">
+            <HealthBadge level={health?.leds.db ?? 'UNKNOWN'} label="DB" />
+          </Link>
+          <Link to="/system?component=risk">
+            <HealthBadge level={health?.leds.risk ?? 'UNKNOWN'} label="Risk" />
+          </Link>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        {renderKillButton()}
+        {session ? (
+          <span className="text-xs text-[#9AA7B4]">
+            {session.username} ({session.role})
+          </span>
+        ) : (
+          <Link to="/login" className="text-xs text-[#58A6FF] hover:underline">
+            Sign in
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}
