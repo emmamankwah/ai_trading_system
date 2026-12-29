@@ -34,6 +34,7 @@ secrets/
 dist/
 build/
 node_modules/
+*.tsbuildinfo
 
 # Trained ML model binaries (keep directory tracked via .gitkeep)
 models/trained_models/*
