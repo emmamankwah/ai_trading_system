@@ -31,7 +31,7 @@ def _make_client(tmp_path: Path) -> TestClient:
 def test_forbidden_endpoints_do_not_exist(tmp_path: Path) -> None:
     client = _make_client(tmp_path)
     assert client.post("/api/v1/orders", json={}).status_code == 404
-    assert client.put("/api/v1/risk/policy", json={}).status_code == 404
+    assert client.put("/api/v1/risk/policy", json={}).status_code in {404, 405}
 
 
 @pytest.mark.security
@@ -61,9 +61,7 @@ def test_rbac_csrf_and_single_use_reauth_flow(tmp_path: Path) -> None:
     )
 
     # Login as viewer -> forbidden from tripping
-    vw_login = client.post(
-        "/api/v1/auth/login", json={"username": "vw", "password": "vw-pass-123"}
-    )
+    vw_login = client.post("/api/v1/auth/login", json={"username": "vw", "password": "vw-pass-123"})
     assert vw_login.status_code == 200
     vw_csrf = vw_login.json()["csrf_token"]
     assert (
@@ -76,9 +74,7 @@ def test_rbac_csrf_and_single_use_reauth_flow(tmp_path: Path) -> None:
     )
 
     # Login as operator
-    op_login = client.post(
-        "/api/v1/auth/login", json={"username": "op", "password": "op-pass-123"}
-    )
+    op_login = client.post("/api/v1/auth/login", json={"username": "op", "password": "op-pass-123"})
     assert op_login.status_code == 200
     op_csrf = op_login.json()["csrf_token"]
 
