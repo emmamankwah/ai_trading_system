@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
-import { useMarketPairs, useMarketPrices } from '@/hooks/useDashboardData';
+import {
+  useCalendarEvents,
+  useMarketAnalysis,
+  useMarketCandles,
+  useMarketPairs,
+  useMarketPrices,
+} from '@/hooks/useDashboardData';
 import { compareDecimal, formatPrice } from '@/lib/decimal';
 import { useAppStore } from '@/stores/appStore';
 import type { Timeframe } from '@/types/domain';
@@ -13,6 +19,9 @@ export function MarketsPage() {
   const ticks = useAppStore((s) => s.ticks);
   const [selectedSymbol, setSelectedSymbol] = useState('EURUSD');
   const [tf, setTf] = useState<Timeframe>('M15');
+  const candles = useMarketCandles(selectedSymbol, tf);
+  const analysis = useMarketAnalysis(selectedSymbol, tf);
+  const calendar = useCalendarEvents();
 
   return (
     <div className="space-y-5">
@@ -98,14 +107,61 @@ export function MarketsPage() {
             <h2 className="text-sm font-semibold text-[#E6EDF3]">
               {selectedSymbol} · {tf} (Bid OHLC)
             </h2>
-            <span className="text-xs text-[#9AA7B4]">Completed bars only</span>
+            <span className="text-xs text-[#9AA7B4]">
+              {analysis.data
+                ? analysis.data.status === 'insufficient_data'
+                  ? `Insufficient Data (${analysis.data.bars_available}/${analysis.data.bars_required})`
+                  : `${analysis.data.bars_available} completed bars`
+                : 'Completed bars only'}
+            </span>
           </div>
-          <EmptyStateCard
-            message="Candlestick & Technical Analysis feed awaiting Phase 2/6 backend"
-            detail="TradingView Lightweight Charts will render Bid OHLC, EMA 20/50/200, Bollinger Bands, and S/R zones once /api/v1/market/candles is live."
-          />
+          {candles.isLoading || candles.error ? (
+            <QueryPanelState
+              isLoading={candles.isLoading}
+              error={candles.error}
+              onRetry={() => void candles.refetch()}
+              title="Market Candles"
+            />
+          ) : candles.data && candles.data.length === 0 ? (
+            <EmptyStateCard
+              message="No completed candles ingested yet"
+              detail="TradingView Lightweight Charts renders Bid OHLC, EMA 20/50/200, Bollinger Bands, and S/R zones once market bars arrive."
+            />
+          ) : (
+            <div className="text-xs text-[#9AA7B4]">
+              Loaded {candles.data?.length ?? 0} completed {tf} bar(s) for {selectedSymbol}.
+            </div>
+          )}
         </section>
       </div>
+
+      <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
+        <h2 className="mb-2 text-sm font-semibold text-[#E6EDF3]">Economic Calendar</h2>
+        {calendar.isLoading || calendar.error ? (
+          <QueryPanelState
+            isLoading={calendar.isLoading}
+            error={calendar.error}
+            onRetry={() => void calendar.refetch()}
+            title="Economic Calendar"
+          />
+        ) : calendar.data && calendar.data.length === 0 ? (
+          <EmptyStateCard message="No economic calendar events loaded yet" />
+        ) : (
+          <ul className="space-y-1.5 text-xs">
+            {calendar.data?.map((ev) => (
+              <li
+                key={ev.event_id}
+                className="flex items-center justify-between border-b border-[#2A3444]/60 py-1.5"
+              >
+                <span className="text-[#E6EDF3]">
+                  <span className="font-semibold">{ev.currency}</span> · {ev.title} ({ev.impact})
+                </span>
+                <span className="font-mono-num text-[#9AA7B4]">{ev.scheduled_time_utc}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
