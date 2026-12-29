@@ -15,6 +15,7 @@ from app.api.routes_market import router as market_router
 from app.api.routes_safety import router as safety_router
 from app.api.routes_system import router as system_router
 from app.api.routes_trading import router as trading_router
+from app.api.ws import WsConnectionHub
 from app.api.ws import router as ws_router
 from app.core.config import ApiControlSettings
 from app.core.event_bus import AsyncIOEventBus
@@ -76,6 +77,7 @@ def create_app(
     app.state.audit_log = audit
     app.state.kill_switch = ks
     app.state.auth_service = auth
+    app.state.ws_hub = WsConnectionHub()
     app.state.event_bus = AsyncIOEventBus()
     app.state.market_store = MarketDataStore()
     app.state.calendar_guard = EconomicCalendarGuard()
