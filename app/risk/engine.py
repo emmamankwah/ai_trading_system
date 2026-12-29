@@ -1,0 +1,326 @@
+"""Independent pure-Python Decimal DeterministicRiskEngine (Gates 0–9, Ed25519 token)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from app.core.crypto import generate_ed25519_keypair, sign_payload
+from app.domain.enums import ExecutionMode, KillSwitchState, Side
+from app.domain.market import InstrumentDTO, TickEvent
+from app.domain.portfolio import PortfolioSnapshotDTO, RiskDecisionDTO, RuleCheckDTO
+from app.domain.risk import RiskApprovalToken
+from app.domain.strategy import StrategyEvaluation, TradeProposal
+from app.risk.kill_switch import KillSwitchController
+from app.risk.policy import RiskPolicy
+from app.risk.sizing import compute_pip_value_per_std_lot, compute_position_size_lots
+
+
+class DeterministicRiskEngine:
+    """Zero-LLM, fail-closed risk validation pipeline issuing 5s Ed25519 approval tokens."""
+
+    def __init__(
+        self,
+        *,
+        policy: RiskPolicy,
+        kill_switch: KillSwitchController,
+        execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM,
+        signing_key: Ed25519PrivateKey | None = None,
+        key_id: str = "demo-key-v1",
+        account_login: str = "PAPER_SIM",
+    ) -> None:
+        self._policy = policy
+        self._ks = kill_switch
+        self._mode = execution_mode
+        if signing_key is None:
+            priv, pub = generate_ed25519_keypair()
+            self._private_key = priv
+            self.public_key = pub
+        else:
+            self._private_key = signing_key
+            self.public_key = signing_key.public_key()
+        self._key_id = key_id
+        self._account_login = account_login
+        self._seen_keys: set[str] = set()
+        self._decisions: list[RiskDecisionDTO] = []
+
+    @property
+    def policy(self) -> RiskPolicy:
+        return self._policy
+
+    def list_decisions(self, limit: int = 50) -> list[RiskDecisionDTO]:
+        return list(reversed(self._decisions))[:limit]
+
+    def evaluate(
+        self,
+        *,
+        proposal: TradeProposal,
+        evaluation: StrategyEvaluation,
+        instrument: InstrumentDTO,
+        tick: TickEvent,
+        portfolio: PortfolioSnapshotDTO,
+        now_utc: datetime | None = None,
+        news_blackout_active: bool = False,
+        rollover_blackout_active: bool = False,
+    ) -> tuple[RiskDecisionDTO, RiskApprovalToken | None]:
+        """Run Gates 0–9 deterministically. Never raises on business rejection."""
+        now = (now_utc or datetime.now(UTC)).astimezone(UTC)
+        checks: list[RuleCheckDTO] = []
+        rejections: list[str] = []
+
+        def fail(gate: int, rule: str, code: str, observed: str, limit: str) -> None:
+            checks.append(
+                RuleCheckDTO(
+                    gate=gate, rule=rule, passed=False, observed=observed, limit=limit, code=code
+                )
+            )
+            rejections.append(code)
+
+        def ok(gate: int, rule: str, observed: str, limit: str) -> None:
+            checks.append(
+                RuleCheckDTO(gate=gate, rule=rule, passed=True, observed=observed, limit=limit)
+            )
+
+        # Gate 0: Global safety & Kill Switch
+        ks_state = self._ks.effective_state
+        if ks_state != KillSwitchState.ARMED:
+            fail(0, "Kill Switch", "KILL_SWITCH_ACTIVE", ks_state.value, "ARMED")
+        else:
+            ok(0, "Kill Switch", ks_state.value, "ARMED")
+
+        # Gate 1: Proposal & Evaluation integrity (no self-approval, no replay)
+        if proposal.expires_at_utc.astimezone(UTC) < now:
+            fail(1, "Proposal Expiry", "PROPOSAL_EXPIRED", str(proposal.expires_at_utc), str(now))
+        elif evaluation.verdict != "PASS":
+            fail(1, "Evaluation Verdict", "EVALUATION_FAILED", evaluation.verdict, "PASS")
+        elif evaluation.evaluator_id == proposal.strategy_id:
+            fail(
+                1,
+                "No Self-Approval",
+                "SELF_APPROVAL_BLOCKED",
+                evaluation.evaluator_id,
+                f"!= {proposal.strategy_id}",
+            )
+        elif proposal.idempotency_key in self._seen_keys:
+            fail(1, "Idempotency", "DUPLICATE_PROPOSAL", proposal.idempotency_key, "unique")
+        else:
+            ok(1, "Proposal & Eval Integrity", evaluation.verdict, "PASS & independent")
+
+        # Gate 2: Freshness & price sanity
+        age_sec = (now - tick.ts_utc.astimezone(UTC)).total_seconds()
+        if tick.bid <= 0 or tick.ask < tick.bid:
+            fail(2, "Price Sanity", "INVALID_PRICE", f"{tick.bid}/{tick.ask}", "bid>0, ask>=bid")
+        elif tick.is_stale or age_sec > (tick.stale_threshold_ms / 1000.0):
+            fail(
+                2,
+                "Tick Freshness",
+                "STALE_MARKET_DATA",
+                f"{age_sec:.1f}s",
+                f"<={tick.stale_threshold_ms / 1000.0:.1f}s",
+            )
+        else:
+            ok(2, "Data Freshness", f"{age_sec:.1f}s", f"<={tick.stale_threshold_ms / 1000.0:.1f}s")
+
+        # Gate 3: Spread & blackouts
+        if tick.spread_pips > instrument.max_spread_pips:
+            fail(
+                3,
+                "Spread Cap",
+                "SPREAD_TOO_WIDE",
+                str(tick.spread_pips),
+                str(instrument.max_spread_pips),
+            )
+        elif rollover_blackout_active:
+            fail(3, "Rollover Guard", "ROLLOVER_BLACKOUT", "active", "inactive")
+        elif news_blackout_active:
+            fail(3, "News Blackout", "NEWS_BLACKOUT", "active", "inactive")
+        else:
+            ok(3, "Spread & Blackouts", str(tick.spread_pips), str(instrument.max_spread_pips))
+
+        # Gate 4: Mandatory SL/TP geometry & Net R:R
+        entry_exec = tick.ask if proposal.side == Side.BUY else tick.bid
+        sl = proposal.proposed_sl
+        tp = proposal.proposed_tp
+        geom_ok = (sl < entry_exec < tp) if proposal.side == Side.BUY else (tp < entry_exec < sl)
+        sl_pips = abs(entry_exec - sl) / instrument.pip_size
+        tp_pips = abs(tp - entry_exec) / instrument.pip_size
+        if not geom_ok:
+            fail(
+                4, "SL/TP Direction", "INVALID_SL_TP_DIRECTION", f"sl={sl},tp={tp}", str(entry_exec)
+            )
+        elif sl_pips < self._policy.min_sl_pips:
+            fail(4, "Min SL", "SL_TOO_TIGHT", f"{sl_pips:.1f}p", f">={self._policy.min_sl_pips}p")
+        elif sl_pips > self._policy.max_sl_pips:
+            fail(4, "Max SL", "SL_TOO_WIDE", f"{sl_pips:.1f}p", f"<={self._policy.max_sl_pips}p")
+        else:
+            rr = tp_pips / sl_pips if sl_pips > 0 else Decimal("0")
+            if rr < self._policy.min_net_rr:
+                fail(4, "Min R:R", "INSUFFICIENT_RR", f"{rr:.2f}", f">={self._policy.min_net_rr}")
+            else:
+                ok(4, "SL/TP & R:R", f"{rr:.2f}R / {sl_pips:.1f}p", f">={self._policy.min_net_rr}R")
+
+        # Gate 5: Drawdown circuit breakers
+        if portfolio.daily_dd_pct >= self._policy.daily_dd_limit_pct:
+            fail(
+                5,
+                "Daily DD",
+                "DAILY_DD_BREACHED",
+                f"{portfolio.daily_dd_pct}%",
+                f"<{self._policy.daily_dd_limit_pct}%",
+            )
+            self._ks.trip(
+                target_state=KillSwitchState.HALT_NEW_ENTRIES,
+                actor_id="risk_engine",
+                trigger_source="daily_dd_breaker",
+                reason=f"Daily DD {portfolio.daily_dd_pct}% >= {self._policy.daily_dd_limit_pct}%",
+            )
+        elif portfolio.weekly_dd_pct >= self._policy.weekly_dd_limit_pct:
+            fail(
+                5,
+                "Weekly DD",
+                "WEEKLY_DD_BREACHED",
+                f"{portfolio.weekly_dd_pct}%",
+                f"<{self._policy.weekly_dd_limit_pct}%",
+            )
+        elif portfolio.max_dd_pct >= self._policy.max_dd_limit_pct:
+            fail(
+                5,
+                "Max DD",
+                "MAX_DD_BREACHED",
+                f"{portfolio.max_dd_pct}%",
+                f"<{self._policy.max_dd_limit_pct}%",
+            )
+        else:
+            ok(
+                5,
+                "Drawdown Breakers",
+                f"{portfolio.daily_dd_pct}%",
+                f"<{self._policy.daily_dd_limit_pct}%",
+            )
+
+        # Gate 6: Exact Decimal position sizing
+        approved_lots: Decimal | None = None
+        if not rejections:
+            pip_val = compute_pip_value_per_std_lot(
+                symbol=instrument.symbol,
+                pip_size=instrument.pip_size,
+                contract_size=instrument.contract_size,
+                entry_price=entry_exec,
+            )
+            lots = compute_position_size_lots(
+                equity=portfolio.equity,
+                risk_pct=self._policy.risk_per_trade_pct,
+                sl_pips=sl_pips,
+                pip_value_per_std_lot=pip_val,
+                lot_step=instrument.lot_step,
+                min_lot=instrument.min_lot,
+                max_lot=instrument.max_lot,
+            )
+            if lots < instrument.min_lot:
+                fail(
+                    6, "Position Sizing", "LOT_BELOW_MINIMUM", str(lots), f">={instrument.min_lot}"
+                )
+            else:
+                approved_lots = lots
+                ok(6, "Position Sizing", str(lots), f">={instrument.min_lot}")
+
+        # Gate 7: Position count cap
+        if portfolio.open_positions_count >= self._policy.max_open_positions:
+            fail(
+                7,
+                "Max Open Positions",
+                "MAX_POSITIONS_REACHED",
+                str(portfolio.open_positions_count),
+                f"<{self._policy.max_open_positions}",
+            )
+        else:
+            ok(
+                7,
+                "Open Positions",
+                str(portfolio.open_positions_count),
+                f"<{self._policy.max_open_positions}",
+            )
+
+        if rejections or approved_lots is None:
+            decision = RiskDecisionDTO(
+                proposal_id=proposal.proposal_id,
+                evaluation_id=evaluation.evaluation_id,
+                correlation_id=proposal.correlation_id,
+                symbol=proposal.symbol,
+                side=proposal.side,
+                verdict="REJECTED",
+                primary_code=rejections[0] if rejections else "UNKNOWN",
+                rejection_codes=rejections,
+                rule_checks=checks,
+                policy_version_id=self._policy.policy_version_id,
+                decided_at_utc=now,
+            )
+            self._decisions.append(decision)
+            return decision, None
+
+        # Gate 9: Record idempotency key & mint 5s Ed25519 RiskApprovalToken
+        self._seen_keys.add(proposal.idempotency_key)
+        decision = RiskDecisionDTO(
+            proposal_id=proposal.proposal_id,
+            evaluation_id=evaluation.evaluation_id,
+            correlation_id=proposal.correlation_id,
+            symbol=proposal.symbol,
+            side=proposal.side,
+            verdict="APPROVED",
+            approved_lot_size=approved_lots,
+            approved_sl=sl,
+            approved_tp=tp,
+            rule_checks=checks,
+            policy_version_id=self._policy.policy_version_id,
+            decided_at_utc=now,
+        )
+        token_id = uuid4()
+        expires = now + timedelta(seconds=5)
+        canonical_payload = {
+            "token_id": str(token_id),
+            "decision_id": str(decision.decision_id),
+            "proposal_id": str(proposal.proposal_id),
+            "evaluation_id": str(evaluation.evaluation_id),
+            "idempotency_key": proposal.idempotency_key,
+            "correlation_id": str(proposal.correlation_id),
+            "execution_mode": self._mode.value,
+            "account_login": self._account_login,
+            "symbol": proposal.symbol,
+            "side": proposal.side.value,
+            "approved_volume_lots": str(approved_lots),
+            "entry_ref_price": str(entry_exec),
+            "stop_loss": str(sl),
+            "take_profit": str(tp),
+            "max_slippage_pips": "1.0",
+            "policy_version": self._policy.policy_version_id,
+            "issued_at_utc": now.isoformat(),
+            "expires_at_utc": expires.isoformat(),
+        }
+        sig = sign_payload(self._private_key, canonical_payload)
+        token = RiskApprovalToken(
+            token_id=token_id,
+            decision_id=decision.decision_id,
+            proposal_id=proposal.proposal_id,
+            evaluation_id=evaluation.evaluation_id,
+            idempotency_key=proposal.idempotency_key,
+            correlation_id=proposal.correlation_id,
+            execution_mode=self._mode,
+            account_login=self._account_login,
+            symbol=proposal.symbol,
+            side=proposal.side,
+            approved_volume_lots=approved_lots,
+            entry_ref_price=entry_exec,
+            stop_loss=sl,
+            take_profit=tp,
+            max_slippage_pips=Decimal("1.0"),
+            policy_version=self._policy.policy_version_id,
+            issued_at_utc=now,
+            expires_at_utc=expires,
+            signature_b64=sig,
+            key_id=self._key_id,
+        )
+        self._decisions.append(decision)
+        return decision, token
