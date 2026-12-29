@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, HelpCircle, Lock, Pause, ShieldAlert, Square } from 'lucide-react';
 import { HealthBadge } from '@/components/StatusBadge';
+import { useMarketSession } from '@/hooks/useDashboardData';
 import { useAppStore } from '@/stores/appStore';
 import type { KillSwitchStatus, SessionInfo, SystemHealth } from '@/types/domain';
 
@@ -22,6 +23,7 @@ export function SafetyHeader({
 }: Props) {
   const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
   const offsetWarning = useAppStore((s) => s.offsetWarning);
+  const marketSession = useMarketSession();
   const [utcTime, setUtcTime] = useState(() => new Date().toISOString().slice(11, 19));
 
   useEffect(() => {
@@ -128,6 +130,19 @@ export function SafetyHeader({
         <span className="font-mono-num text-[#E6EDF3]">
           {utcTime} UTC {offsetWarning ? '⚠' : ''}
         </span>
+        {marketSession.data && (
+          <span
+            className={`text-[11px] font-medium ${
+              marketSession.data.active_blackout ? 'text-[#D29922]' : 'text-[#9AA7B4]'
+            }`}
+          >
+            {marketSession.data.active_blackout
+              ? `⚠ ${marketSession.data.active_blackout.label}`
+              : marketSession.data.active_sessions.length > 0
+                ? marketSession.data.active_sessions.join('/')
+                : 'OFF-HOURS'}
+          </span>
+        )}
         <div className="flex items-center gap-3">
           <Link to="/system?component=mt5">
             <HealthBadge level={health?.leds.mt5 ?? 'UNKNOWN'} label="MT5" />
