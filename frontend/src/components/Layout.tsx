@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   BarChart3,
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
 ];
 
 export function Layout() {
+  const queryClient = useQueryClient();
   const navCollapsed = useAppStore((s) => s.navCollapsed);
   const toggleNavCollapsed = useAppStore((s) => s.toggleNavCollapsed);
   const degraded = useAppStore((s) => s.degraded);
@@ -52,7 +54,11 @@ export function Layout() {
   // Start live WebSocket clients for dashboard and market channels when authenticated
   useEffect(() => {
     if (!session.data) return;
-    const dashboardWs = new DashboardWsClient('dashboard');
+    const dashboardWs = new DashboardWsClient('dashboard', (eventType, payload) => {
+      if (eventType === 'system.killswitch.changed' && payload) {
+        queryClient.setQueryData(['safety', 'killSwitch'], payload);
+      }
+    });
     const marketWs = new DashboardWsClient('market');
     dashboardWs.start();
     marketWs.start();
@@ -60,7 +66,7 @@ export function Layout() {
       dashboardWs.stop();
       marketWs.stop();
     };
-  }, [session.data]);
+  }, [session.data, queryClient]);
 
   // Ctrl+Shift+K opens Kill Switch trip dialog (never auto-submits)
   useEffect(() => {
