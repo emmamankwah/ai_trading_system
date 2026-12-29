@@ -529,6 +529,8 @@ Covers: (1) Stale feed; (2) Corrupted OHLC/ticks/10-sigma spikes; (3) PostgreSQL
 
 ## Deliverable 10: React Trading Dashboard Specification (UI Designer)
 
+> **Detailed Specification**: [frontend_spec.md](file:///C:/Users/emman/Desktop/ai_trading_system/docs/frontend/frontend_spec.md) ([review log](file:///C:/Users/emman/Desktop/ai_trading_system/docs/frontend/frontend_spec_review.md))
+
 ### 10.1 Persistent Global Shell & 7 Primary Views
 - **Non-Collapsible Top Global Safety Header (48px)**: High-contrast amber **`DEMO MODE ONLY — NO REAL MONEY`** badge + execution pill (`MT5 DEMO VERIFIED` / `PAPER SIMULATOR`) + live `HH:MM:SS UTC` & active Forex session/blackout clock + 4 clickable health LEDs (`MT5`, `Feed`, `DB`, `Risk`) + always-accessible crimson **`EMERGENCY KILL SWITCH`** button (`TRADING ARMED [DEMO]` / `HALTED [substate]`). Zero "Enable Live Trading" switch anywhere in UI.
 - **7 Primary Screens + Global Inspector Drawer (`?inspect=<correlation_id>`)**:
