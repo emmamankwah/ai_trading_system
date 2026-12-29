@@ -11,15 +11,26 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.1.0,<3.0.0",
     "pandas>=2.2.3,<3.0.0",
+    "pydantic>=2.10.0,<3.0.0",
+    "pydantic-settings>=2.7.0,<3.0.0",
+    "sqlalchemy[asyncio]>=2.0.36,<3.0.0",
+    "asyncpg>=0.30.0,<1.0.0",
+    "alembic>=1.14.0,<2.0.0",
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "cryptography>=44.0.0,<46.0.0",
+    "httpx>=0.28.0,<1.0.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.0,<9.0.0",
     "pytest-cov>=6.0.0,<7.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
     "ruff>=0.8.0,<1.0.0",
     "mypy>=1.13.0,<2.0.0",
     "bandit>=1.8.0,<2.0.0",
+    "import-linter>=2.1.0,<3.0.0",
 ]
 mt5 = [
     "MetaTrader5>=5.0.45; sys_platform == 'win32'",
@@ -30,6 +41,7 @@ include = ["app*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
 markers = [
     "unit: fast deterministic unit tests",
     "property: hypothesis property-based invariant tests",
@@ -47,7 +59,8 @@ line-length = 100
 select = ["E", "F", "I", "B", "UP", "S"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["S101"]
+"tests/**/*.py" = ["S101", "S105", "S106"]
+"scripts/**/*.py" = ["S101"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -56,3 +69,30 @@ warn_unused_configs = true
 disallow_untyped_defs = true
 check_untyped_defs = true
 ignore_missing_imports = true
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Domain has no internal app dependencies"
+type = "forbidden"
+source_modules = ["app.domain"]
+forbidden_modules = [
+    "app.core",
+    "app.db",
+    "app.risk",
+    "app.api",
+    "app.analysis",
+]
+
+[[tool.importlinter.contracts]]
+name = "Risk engine never imports API"
+type = "forbidden"
+source_modules = ["app.risk"]
+forbidden_modules = ["app.api"]
+
+[[tool.importlinter.contracts]]
+name = "API never imports MetaTrader5"
+type = "forbidden"
+source_modules = ["app.api"]
+forbidden_modules = ["MetaTrader5"]
