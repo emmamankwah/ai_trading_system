@@ -1,0 +1,186 @@
+"""In-memory session, RBAC, CSRF, single-use step-up reauth, and WS ticket manager."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from fastapi import Depends, Header, HTTPException, Request, status
+
+from app.domain.enums import Role
+
+SESSION_COOKIE_NAME = "aifx_access_token"
+CSRF_HEADER_NAME = "X-CSRF-Token"
+
+
+def hash_password(password: str, salt: bytes | None = None) -> str:
+    """Hash a password using stdlib scrypt (zero extra dependencies)."""
+    use_salt = salt if salt is not None else secrets.token_bytes(16)
+    dk = hashlib.scrypt(password.encode("utf-8"), salt=use_salt, n=2**14, r=8, p=1, dklen=32)
+    return f"scrypt${use_salt.hex()}${dk.hex()}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a password against a `scrypt$salt$digest` string in constant time."""
+    try:
+        scheme, salt_hex, digest_hex = stored_hash.split("$", 2)
+        if scheme != "scrypt":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        expected = bytes.fromhex(digest_hex)
+        dk = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(dk, expected)
+    except ValueError:
+        return False
+
+
+@dataclass
+class UserRecord:
+    user_id: str
+    username: str
+    role: Role
+    password_hash: str
+
+
+@dataclass
+class SessionRecord:
+    session_id: str
+    user: UserRecord
+    csrf_token: str
+    expires_at_utc: datetime
+    reauth_valid_until_utc: datetime | None = None
+
+
+@dataclass
+class WsTicketRecord:
+    ticket: str
+    user: UserRecord
+    channel: str
+    expires_at_utc: datetime
+
+
+class AuthService:
+    """Manages cookie sessions, CSRF tokens, single-use step-up grants, and WS tickets."""
+
+    def __init__(self, users: dict[str, UserRecord] | None = None) -> None:
+        self._users: dict[str, UserRecord] = users if users is not None else {}
+        self._sessions: dict[str, SessionRecord] = {}
+        self._ws_tickets: dict[str, WsTicketRecord] = {}
+
+    def register_user(self, user: UserRecord) -> None:
+        self._users[user.username] = user
+
+    def authenticate(self, username: str, password: str) -> UserRecord | None:
+        user = self._users.get(username)
+        if user is None:
+            return None
+        if not verify_password(password, user.password_hash):
+            return None
+        return user
+
+    def create_session(self, user: UserRecord, ttl_minutes: int = 60) -> SessionRecord:
+        session_id = secrets.token_urlsafe(32)
+        csrf_token = secrets.token_urlsafe(24)
+        rec = SessionRecord(
+            session_id=session_id,
+            user=user,
+            csrf_token=csrf_token,
+            expires_at_utc=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
+        )
+        self._sessions[session_id] = rec
+        return rec
+
+    def get_session(self, session_id: str | None) -> SessionRecord | None:
+        if not session_id:
+            return None
+        rec = self._sessions.get(session_id)
+        if rec is None:
+            return None
+        if datetime.now(UTC) >= rec.expires_at_utc:
+            self._sessions.pop(session_id, None)
+            return None
+        return rec
+
+    def revoke_session(self, session_id: str | None) -> None:
+        if session_id:
+            self._sessions.pop(session_id, None)
+
+    def grant_stepup_reauth(self, session: SessionRecord, password: str) -> datetime:
+        """Verify password again and issue a single-use 120s step-up grant."""
+        if not verify_password(password, session.user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid password for step-up re-authentication",
+            )
+        session.reauth_valid_until_utc = datetime.now(UTC) + timedelta(seconds=120)
+        return session.reauth_valid_until_utc
+
+    def consume_stepup_reauth(self, session: SessionRecord) -> bool:
+        """Consume single-use step-up grant atomically (Security P1-3)."""
+        valid_until = session.reauth_valid_until_utc
+        session.reauth_valid_until_utc = None
+        if valid_until is None:
+            return False
+        return datetime.now(UTC) <= valid_until
+
+    def mint_ws_ticket(self, user: UserRecord, channel: str) -> WsTicketRecord:
+        ticket = secrets.token_urlsafe(32)
+        rec = WsTicketRecord(
+            ticket=ticket,
+            user=user,
+            channel=channel,
+            expires_at_utc=datetime.now(UTC) + timedelta(seconds=30),
+        )
+        self._ws_tickets[ticket] = rec
+        return rec
+
+    def consume_ws_ticket(self, ticket: str, channel: str) -> WsTicketRecord | None:
+        rec = self._ws_tickets.pop(ticket, None)
+        if rec is None:
+            return None
+        if rec.channel != channel:
+            return None
+        if datetime.now(UTC) > rec.expires_at_utc:
+            return None
+        return rec
+
+
+def get_current_session(request: Request) -> SessionRecord:
+    """FastAPI dependency returning authenticated SessionRecord or 401."""
+    auth_service: AuthService = request.app.state.auth_service
+    session_id = request.cookies.get(SESSION_COOKIE_NAME)
+    session = auth_service.get_session(session_id)
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+    return session
+
+
+def require_csrf(
+    session: SessionRecord = Depends(get_current_session),  # noqa: B008
+    x_csrf_token: str | None = Header(default=None, alias=CSRF_HEADER_NAME),
+) -> SessionRecord:
+    """Require matching in-memory X-CSRF-Token on all mutating endpoints."""
+    if not x_csrf_token or not hmac.compare_digest(x_csrf_token, session.csrf_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing or invalid X-CSRF-Token header",
+        )
+    return session
+
+
+def require_operator(
+    session: SessionRecord = Depends(require_csrf),  # noqa: B008
+) -> SessionRecord:
+    """Enforce operator role + CSRF on safety-mutating endpoints."""
+    if session.user.role != Role.OPERATOR:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Operator role required",
+        )
+    return session
