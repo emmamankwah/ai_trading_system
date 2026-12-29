@@ -1,0 +1,109 @@
+"""Authentication, CSRF rotation, step-up reauth, and WS ticket routes."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+
+from app.api.auth import (
+    SESSION_COOKIE_NAME,
+    AuthService,
+    SessionRecord,
+    get_current_session,
+    require_csrf,
+)
+from app.domain.api_models import (
+    LoginRequest,
+    ReauthRequest,
+    SessionInfoResponse,
+    WsTicketRequest,
+    WsTicketResponse,
+)
+
+router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+def _set_session_cookie(response: Response, request: Request, session_id: str) -> None:
+    settings = request.app.state.settings
+    secure = settings.app_env != "local_dev"
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_id,
+        httponly=True,
+        secure=secure,
+        samesite="strict",
+        path="/",
+    )
+
+
+@router.post("/login", response_model=SessionInfoResponse)
+def login(body: LoginRequest, request: Request, response: Response) -> SessionInfoResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    user = auth_service.authenticate(body.username, body.password)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+        )
+    session = auth_service.create_session(user)
+    _set_session_cookie(response, request, session.session_id)
+    return SessionInfoResponse(
+        user_id=user.user_id,
+        username=user.username,
+        role=user.role,
+        session_expires_at_utc=session.expires_at_utc,
+        reauth_valid_until_utc=session.reauth_valid_until_utc,
+        csrf_token=session.csrf_token,
+    )
+
+
+@router.get("/me", response_model=SessionInfoResponse)
+def me(session: SessionRecord = Depends(get_current_session)) -> SessionInfoResponse:  # noqa: B008
+    return SessionInfoResponse(
+        user_id=session.user.user_id,
+        username=session.user.username,
+        role=session.user.role,
+        session_expires_at_utc=session.expires_at_utc,
+        reauth_valid_until_utc=session.reauth_valid_until_utc,
+        csrf_token=session.csrf_token,
+    )
+
+
+@router.post("/logout")
+def logout(
+    request: Request,
+    response: Response,
+    session: SessionRecord = Depends(require_csrf),  # noqa: B008
+) -> dict[str, str]:
+    auth_service: AuthService = request.app.state.auth_service
+    auth_service.revoke_session(session.session_id)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"status": "logged_out"}
+
+
+@router.post("/reauth", response_model=SessionInfoResponse)
+def reauth(
+    body: ReauthRequest,
+    request: Request,
+    session: SessionRecord = Depends(require_csrf),  # noqa: B008
+) -> SessionInfoResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    valid_until = auth_service.grant_stepup_reauth(session, body.password)
+    return SessionInfoResponse(
+        user_id=session.user.user_id,
+        username=session.user.username,
+        role=session.user.role,
+        session_expires_at_utc=session.expires_at_utc,
+        reauth_valid_until_utc=valid_until,
+        csrf_token=session.csrf_token,
+    )
+
+
+@router.post("/ws-ticket", response_model=WsTicketResponse)
+def issue_ws_ticket(
+    body: WsTicketRequest,
+    request: Request,
+    session: SessionRecord = Depends(require_csrf),  # noqa: B008
+) -> WsTicketResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    ticket_rec = auth_service.mint_ws_ticket(session.user, body.channel)
+    return WsTicketResponse(ticket=ticket_rec.ticket, expires_at_utc=ticket_rec.expires_at_utc)
