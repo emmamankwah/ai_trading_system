@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.auth import AuthService, UserRecord, hash_password
 from app.api.routes_auth import router as auth_router
+from app.api.routes_market import router as market_router
 from app.api.routes_safety import router as safety_router
 from app.api.routes_system import router as system_router
 from app.api.ws import router as ws_router
@@ -19,6 +20,8 @@ from app.core.event_bus import AsyncIOEventBus
 from app.db.audit import InMemoryAuditLog
 from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import KillSwitchState, Role
+from app.market_data.calendar import EconomicCalendarGuard
+from app.market_data.store import MarketDataStore
 from app.risk.kill_switch import KillSwitchController
 
 
@@ -69,6 +72,8 @@ def create_app(
     app.state.kill_switch = ks
     app.state.auth_service = auth
     app.state.event_bus = AsyncIOEventBus()
+    app.state.market_store = MarketDataStore()
+    app.state.calendar_guard = EconomicCalendarGuard()
 
     app.add_middleware(
         CORSMiddleware,
@@ -99,6 +104,7 @@ def create_app(
 
     # Forbidden endpoints (ZERO POST /api/v1/orders, ZERO PUT /api/v1/risk/policy).
     app.include_router(auth_router)
+    app.include_router(market_router)
     app.include_router(system_router)
     app.include_router(safety_router)
     app.include_router(ws_router)
