@@ -7,12 +7,15 @@ interface WsTicketResponse {
   expires_at_utc: string;
 }
 
+export type DashboardEventCallback = (eventType: string, payload: unknown) => void;
+
 /**
  * WebSocket manager implementing first-frame ticket auth (never URL/Sec-WebSocket-Protocol),
  * exponential backoff (0.5s - 15s), >15s degraded mode, and rAF coalescing for market ticks.
  */
 export class DashboardWsClient {
   private readonly channel: 'market' | 'dashboard';
+  private readonly onDashboardEvent?: DashboardEventCallback;
   private ws: WebSocket | null = null;
   private stopped = false;
   private attempt = 0;
@@ -20,8 +23,9 @@ export class DashboardWsClient {
   private tickBuffer = new Map<CanonicalSymbol, PriceTick>();
   private rafScheduled = false;
 
-  constructor(channel: 'market' | 'dashboard') {
+  constructor(channel: 'market' | 'dashboard', onDashboardEvent?: DashboardEventCallback) {
     this.channel = channel;
+    this.onDashboardEvent = onDashboardEvent;
   }
 
   public start(): void {
@@ -90,6 +94,13 @@ export class DashboardWsClient {
           const tick = msg.payload as PriceTick;
           this.tickBuffer.set(tick.symbol, tick);
           this.scheduleTickFlush();
+        } else if (
+          this.channel === 'dashboard' &&
+          typeof msg.type === 'string' &&
+          msg.type !== 'heartbeat' &&
+          msg.type !== 'hello'
+        ) {
+          this.onDashboardEvent?.(msg.type, msg.payload);
         }
       } catch {
         // Ignore malformed frame
