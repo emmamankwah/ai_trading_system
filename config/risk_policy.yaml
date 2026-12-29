@@ -1,0 +1,35 @@
+# Non-secret versioned default risk policy (Mission 001 §7.1 & ADR-001)
+policy_version_id: "policy_v1_demo_default"
+approved_by_human: "PENDING_HUMAN_RATIFICATION"
+execution_modes_allowed:
+  - "paper_sim"
+  - "demo_mt5"
+
+risk_limits:
+  risk_per_trade_pct: "0.5"
+  max_pair_exposure_pct: "1.0"
+  max_currency_exposure_pct: "1.5"
+  max_correlated_cluster_pct: "1.5"
+  correlation_threshold_60d: "0.70"
+  max_total_open_risk_pct: "2.5"
+  max_effective_leverage: "5.0"
+  margin_level_floor_pct: "500.0"
+
+drawdown_breakers:
+  daily_dd_limit_pct: "2.0"
+  weekly_dd_limit_pct: "4.0"
+  max_dd_limit_pct: "8.0"
+  daily_reset_timezone: "America/New_York"
+  daily_reset_time: "17:00"
+
+position_and_rr:
+  max_open_positions: 3
+  min_net_rr: "1.5"
+  min_sl_pips: "10.0"
+  max_sl_pips: "150.0"
+
+rate_limits:
+  max_orders_per_min: 2
+  max_orders_per_hour: 6
+  max_orders_per_day: 12
+  post_sl_symbol_cooldown_minutes: 30
