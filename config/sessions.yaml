@@ -1,0 +1,25 @@
+# Non-secret IANA DST-safe Forex session anchors (Mission 001 §6.3 & C3)
+rollover:
+  timezone: "America/New_York"
+  blackout_start: "16:50"
+  blackout_end: "17:30"
+  sunday_open_blackout_start: "17:00"
+  sunday_open_blackout_end: "18:00"
+  friday_cutoff_time: "15:00"
+
+stale_thresholds_seconds:
+  active_london_ny: 5
+  asian_offpeak: 15
+  hard_halt_disconnect: 15
+  ntp_clock_skew_max: 2
+
+news_blackout_minutes:
+  central_bank:
+    before: 30
+    after: 60
+  macro_tier1:
+    before: 20
+    after: 30
+  macro_tier2:
+    before: 10
+    after: 10
