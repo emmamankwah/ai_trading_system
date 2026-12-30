@@ -53,6 +53,10 @@ class MT5DemoGateway:
     def last_guard_report(self) -> DemoGuardReport | None:
         return self._last_guard_report
 
+    @property
+    def expected_margin_mode(self) -> str:
+        return self._settings.expected_margin_mode
+
     def startup(self, *, symbol_specs_match: bool = True) -> DemoGuardReport:
         """Initialize MT5 terminal and execute mandatory 6-point Demo-Only handshake."""
         ok = self._bridge.run(self._client.initialize)
@@ -251,6 +255,11 @@ def create_gateway_app(gateway: MT5DemoGateway) -> FastAPI:
             "status": "ok" if report and report.passed else "not_ready",
             "mode": "DEMO_MT5",
             "account_login_masked": report.account_login_masked if report else None,
+            "margin_mode": gateway.expected_margin_mode,
+            "checks": [
+                {"check": name, "passed": passed}
+                for name, passed in (report.checks.items() if report else ())
+            ],
             "failure_reasons": report.failure_reasons if report else [],
         }
 
