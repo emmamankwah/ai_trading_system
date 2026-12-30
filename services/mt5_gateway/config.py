@@ -15,7 +15,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class MT5GatewaySettings(BaseSettings):
     """Settings scoped strictly to Trust Zone 4 (`services/mt5_gateway`)."""
 
-    model_config = SettingsConfigDict(env_prefix="MT5_", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="MT5_",
+        env_file=".env.mt5",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     enforce_demo_trade_mode: Literal[True] = True
     live_trading_enabled: Literal[False] = False
