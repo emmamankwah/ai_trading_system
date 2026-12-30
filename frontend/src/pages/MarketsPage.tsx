@@ -7,6 +7,7 @@ import {
   useMarketCandles,
   useMarketPairs,
   useMarketPrices,
+  useMarketSession,
 } from '@/hooks/useDashboardData';
 import { compareDecimal, formatPrice } from '@/lib/decimal';
 import { useAppStore } from '@/stores/appStore';
@@ -14,9 +15,27 @@ import type { Timeframe } from '@/types/domain';
 
 const TIMEFRAMES: Timeframe[] = ['M1', 'M5', 'M15', 'H1', 'H4', 'D1'];
 
+function formatUtcShort(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return iso.replace('T', ' ').slice(0, 16);
+}
+
+function formatTimeOnly(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return iso.slice(11, 16);
+}
+
+function impactBadgeClass(impact: string): string {
+  const upper = impact.toUpperCase();
+  if (upper === 'HIGH') return 'bg-[#F85149]/15 text-[#F85149]';
+  if (upper === 'MEDIUM') return 'bg-[#D29922]/15 text-[#D29922]';
+  return 'bg-[#2A3444] text-[#9AA7B4]';
+}
+
 export function MarketsPage() {
   const pairs = useMarketPairs();
   const prices = useMarketPrices();
+  const session = useMarketSession();
   const ticks = useAppStore((s) => s.ticks);
   const [selectedSymbol, setSelectedSymbol] = useState('EURUSD');
   const [tf, setTf] = useState<Timeframe>('M15');
@@ -239,7 +258,20 @@ export function MarketsPage() {
       ) : null}
 
       <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
-        <h2 className="mb-2 text-sm font-semibold text-[#E6EDF3]">Economic Calendar</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[#E6EDF3]">Economic Calendar</h2>
+          {session.data?.active_blackout ? (
+            <span className="rounded border border-[#D29922]/50 bg-[#D29922]/15 px-2 py-0.5 text-xs font-medium text-[#D29922]">
+              Active blackout: {session.data.active_blackout.label} (until{' '}
+              {formatTimeOnly(session.data.active_blackout.ends_at_utc)} UTC)
+            </span>
+          ) : session.data?.next_blackout ? (
+            <span className="rounded bg-[#1A2230] px-2 py-0.5 text-xs text-[#9AA7B4]">
+              Next blackout: {session.data.next_blackout.label} at{' '}
+              {formatUtcShort(session.data.next_blackout.starts_at_utc)} UTC
+            </span>
+          ) : null}
+        </div>
         {calendar.isLoading || calendar.error ? (
           <QueryPanelState
             isLoading={calendar.isLoading}
@@ -250,19 +282,56 @@ export function MarketsPage() {
         ) : calendar.data && calendar.data.length === 0 ? (
           <EmptyStateCard message="No economic calendar events loaded yet" />
         ) : (
-          <ul className="space-y-1.5 text-xs">
-            {calendar.data?.map((ev) => (
-              <li
-                key={ev.event_id}
-                className="flex items-center justify-between border-b border-[#2A3444]/60 py-1.5"
-              >
-                <span className="text-[#E6EDF3]">
-                  <span className="font-semibold">{ev.currency}</span> · {ev.title} ({ev.impact})
-                </span>
-                <span className="font-mono-num text-[#9AA7B4]">{ev.scheduled_time_utc}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-left text-xs">
+              <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <tr>
+                  <th className="py-1.5 pr-3">Time (UTC)</th>
+                  <th className="py-1.5 pr-3">CCY</th>
+                  <th className="py-1.5 pr-3">Impact</th>
+                  <th className="py-1.5 pr-3">Event</th>
+                  <th className="py-1.5 pr-3">Category</th>
+                  <th className="py-1.5 pr-3">Blackout Window</th>
+                  <th className="py-1.5 pr-3 text-right">Forecast</th>
+                  <th className="py-1.5 pr-3 text-right">Previous</th>
+                  <th className="py-1.5 text-right">Actual</th>
+                </tr>
+              </thead>
+              <tbody>
+                {calendar.data?.map((ev) => (
+                  <tr key={ev.event_id} className="border-b border-[#2A3444]/60">
+                    <td className="py-1.5 pr-3 font-mono-num text-[#9AA7B4]">
+                      {formatUtcShort(ev.scheduled_time_utc)}
+                    </td>
+                    <td className="py-1.5 pr-3 font-semibold text-[#E6EDF3]">{ev.currency}</td>
+                    <td className="py-1.5 pr-3">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${impactBadgeClass(ev.impact)}`}
+                      >
+                        {ev.impact}
+                      </span>
+                    </td>
+                    <td className="py-1.5 pr-3 text-[#E6EDF3]">{ev.title}</td>
+                    <td className="py-1.5 pr-3 text-[#9AA7B4]">{ev.category}</td>
+                    <td className="py-1.5 pr-3 font-mono-num text-[#9AA7B4]">
+                      {ev.blackout_start_utc && ev.blackout_end_utc
+                        ? `${formatTimeOnly(ev.blackout_start_utc)}–${formatTimeOnly(ev.blackout_end_utc)}`
+                        : '—'}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-mono-num text-[#9AA7B4]">
+                      {ev.forecast ?? '—'}
+                    </td>
+                    <td className="py-1.5 pr-3 text-right font-mono-num text-[#9AA7B4]">
+                      {ev.previous ?? '—'}
+                    </td>
+                    <td className="py-1.5 text-right font-mono-num text-[#E6EDF3]">
+                      {ev.actual ?? '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>

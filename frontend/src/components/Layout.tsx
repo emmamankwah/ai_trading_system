@@ -57,6 +57,9 @@ export function Layout() {
     const dashboardWs = new DashboardWsClient('dashboard', (eventType, payload) => {
       if (eventType === 'system.killswitch.changed' && payload) {
         queryClient.setQueryData(['safety', 'killSwitch'], payload);
+      } else if (eventType === 'calendar.blackout.updated') {
+        void queryClient.invalidateQueries({ queryKey: ['calendar', 'events'] });
+        void queryClient.invalidateQueries({ queryKey: ['market', 'session'] });
       }
     });
     const marketWs = new DashboardWsClient('market');

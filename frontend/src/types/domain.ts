@@ -349,6 +349,7 @@ export interface SessionState {
   active_sessions: ('SYDNEY' | 'TOKYO' | 'LONDON' | 'NEW_YORK')[];
   stale_regime: 'ACTIVE_5S' | 'OFFPEAK_15S';
   active_blackout: { kind: string; label: string; ends_at_utc: UtcIso } | null;
+  next_blackout?: { kind: string; label: string; starts_at_utc: UtcIso } | null;
 }
 
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
