@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -36,6 +36,8 @@ const NAV_ITEMS = [
 ];
 
 export function Layout() {
+  const location = useLocation();
+  const isMarkets = location.pathname.startsWith('/markets');
   const queryClient = useQueryClient();
   const navCollapsed = useAppStore((s) => s.navCollapsed);
   const toggleNavCollapsed = useAppStore((s) => s.toggleNavCollapsed);
@@ -184,7 +186,7 @@ export function Layout() {
           </button>
         </nav>
 
-        <main id="main-content" className="flex-1 overflow-x-auto p-5">
+        <main id="main-content" className={`flex-1 overflow-x-auto ${isMarkets ? 'p-0' : 'p-5'}`}>
           <Outlet />
         </main>
       </div>
