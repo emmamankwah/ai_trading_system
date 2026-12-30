@@ -10,6 +10,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Automatically stop any stale listeners on ports 8000 (FastAPI) and 5173 (Vite)
+foreach ($port in @(8000, 5173)) {
+    $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    foreach ($conn in $conns) {
+        if ($conn.OwningProcess -gt 0) {
+            Write-Host "Stopping existing process on port $port (PID $($conn.OwningProcess))..."
+            Stop-Process -Id $conn.OwningProcess -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 if (-not $env:API_OPERATOR_PASSWORD_HASH) {
     $sec = Read-Host -Prompt 'Enter a temporary local operator password (not saved to disk)' -AsSecureString
     $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
