@@ -2,7 +2,12 @@
 .SYNOPSIS
     Start the local AI Forex FastAPI backend (127.0.0.1:8000) and React dashboard (127.0.0.1:5173).
     Zero hardcoded credentials: reads API_OPERATOR_PASSWORD_HASH from env or prompts securely.
+    Pass -EnableMt5Feed to stream real demo market data from services/mt5_gateway (127.0.0.1:8787).
 #>
+param(
+    [switch]$EnableMt5Feed
+)
+
 $ErrorActionPreference = 'Stop'
 
 if (-not $env:API_OPERATOR_PASSWORD_HASH) {
@@ -14,6 +19,12 @@ if (-not $env:API_OPERATOR_PASSWORD_HASH) {
     } finally {
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
     }
+}
+
+if ($EnableMt5Feed) {
+    $env:API_MT5_MARKET_FEED_ENABLED = 'true'
+    Write-Host 'MT5 Demo market feed ENABLED (expects gateway on http://127.0.0.1:8787).'
+    Write-Host 'Start gateway in another shell with: .venv\Scripts\python -m scripts.run_mt5_gateway'
 }
 
 Write-Host 'Starting FastAPI Control Plane on http://127.0.0.1:8000 (DEMO / PAPER ONLY)...'
@@ -28,5 +39,6 @@ $ui = Start-Process -FilePath 'cmd.exe' `
 
 Write-Host ''
 Write-Host 'Dashboard live at : http://127.0.0.1:5173/overview'
+Write-Host 'Markets live at   : http://127.0.0.1:5173/markets'
 Write-Host 'API docs live at  : http://127.0.0.1:8000/docs'
 Write-Host "PIDs -> FastAPI: $($api.Id) | Vite: $($ui.Id)"

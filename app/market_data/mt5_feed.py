@@ -1,0 +1,196 @@
+"""Async market data feed worker polling the isolated MT5 Demo Gateway over loopback HTTP.
+
+Never imports `MetaTrader5`, never handles broker credentials, and never fabricates prices.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx
+
+from app.api.ws import WsConnectionHub
+from app.domain.enums import Timeframe
+from app.domain.market import CandleEvent, InstrumentDTO, TickEvent
+from app.market_data.candle_builder import CandleBuilder
+from app.market_data.store import MarketDataStore
+from app.market_data.validator import DataQualityValidator
+
+logger = logging.getLogger(__name__)
+
+STANDARD_TIMEFRAMES: tuple[Timeframe, ...] = (
+    Timeframe.M1,
+    Timeframe.M5,
+    Timeframe.M15,
+    Timeframe.H1,
+    Timeframe.H4,
+    Timeframe.D1,
+)
+
+
+def _point_size_for(inst: InstrumentDTO) -> Decimal:
+    return Decimal("10") ** (-inst.price_digits)
+
+
+def _spread_pips(bid: Decimal, ask: Decimal, pip_size: Decimal) -> Decimal:
+    return ((ask - bid) / pip_size).quantize(Decimal("0.1"))
+
+
+def _tick_ws_payload(tick: TickEvent) -> dict[str, Any]:
+    return {
+        "symbol": tick.symbol,
+        "bid": str(tick.bid),
+        "ask": str(tick.ask),
+        "spread_pips": str(tick.spread_pips),
+        "ts_utc": tick.ts_utc.isoformat(),
+        "is_stale": tick.is_stale,
+        "stale_threshold_ms": tick.stale_threshold_ms,
+    }
+
+
+class MT5MarketFeedWorker:
+    """Fetches completed historical candles and live ticks from `services/mt5_gateway`."""
+
+    def __init__(
+        self,
+        *,
+        gateway_url: str,
+        market_store: MarketDataStore,
+        ws_hub: WsConnectionHub,
+        poll_interval_seconds: float = 1.0,
+        backfill_bars: int = 250,
+        timeframes: tuple[Timeframe, ...] = STANDARD_TIMEFRAMES,
+        validator: DataQualityValidator | None = None,
+        http_client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._gateway_url = gateway_url.rstrip("/")
+        self._store = market_store
+        self._ws_hub = ws_hub
+        self._poll_interval = poll_interval_seconds
+        self._backfill_bars = backfill_bars
+        self._timeframes = timeframes
+        self._validator = validator or DataQualityValidator()
+        self._http_client = http_client
+        self._owns_client = http_client is None
+        self._builders: dict[tuple[str, Timeframe], CandleBuilder] = {}
+        self._backfilled = False
+        self._stop_event = asyncio.Event()
+
+    def _get_builder(self, inst: InstrumentDTO, tf: Timeframe) -> CandleBuilder:
+        key = (inst.symbol, tf)
+        builder = self._builders.get(key)
+        if builder is None:
+            builder = CandleBuilder(tf, point_size=_point_size_for(inst))
+            self._builders[key] = builder
+        return builder
+
+    async def backfill_once(self, client: httpx.AsyncClient) -> int:
+        """Backfill completed historical bars for all active instruments and timeframes."""
+        inserted = 0
+        instruments = [i for i in self._store.list_instruments() if i.is_active]
+        for inst in instruments:
+            for tf in self._timeframes:
+                resp = await client.get(
+                    f"{self._gateway_url}/v1/market/rates",
+                    params={
+                        "symbol": inst.broker_symbol,
+                        "timeframe": tf.value,
+                        "count": self._backfill_bars,
+                    },
+                )
+                resp.raise_for_status()
+                rows = resp.json()
+                for row in rows:
+                    candle = CandleEvent(
+                        symbol=inst.symbol,
+                        timeframe=tf,
+                        open_time_utc=datetime.fromisoformat(row["open_time_utc"]).astimezone(UTC),
+                        open=Decimal(str(row["open"])),
+                        high=Decimal(str(row["high"])),
+                        low=Decimal(str(row["low"])),
+                        close=Decimal(str(row["close"])),
+                        tick_volume=int(row["tick_volume"]),
+                        spread_open_pts=row.get("spread_pts"),
+                        spread_max_pts=row.get("spread_pts"),
+                        spread_close_pts=row.get("spread_pts"),
+                        spread_quality="mt5_min_only",
+                        is_complete=True,
+                    )
+                    self._store.record_candle(candle)
+                    inserted += 1
+        self._backfilled = True
+        logger.info("Backfilled %d completed candles from MT5 gateway", inserted)
+        return inserted
+
+    async def poll_ticks_once(self, client: httpx.AsyncClient) -> int:
+        """Fetch and validate one tick per active instrument, broadcasting valid ticks."""
+        accepted = 0
+        instruments = [i for i in self._store.list_instruments() if i.is_active]
+        for inst in instruments:
+            resp = await client.get(
+                f"{self._gateway_url}/v1/market/tick",
+                params={"symbol": inst.broker_symbol},
+            )
+            if resp.status_code == 404:
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            bid = Decimal(str(data["bid"]))
+            ask = Decimal(str(data["ask"]))
+            ts_utc = datetime.fromisoformat(data["ts_utc"]).astimezone(UTC)
+            tick = TickEvent(
+                symbol=inst.symbol,
+                bid=bid,
+                ask=ask,
+                spread_pips=_spread_pips(bid, ask, inst.pip_size),
+                ts_utc=ts_utc,
+            )
+            verdict = self._validator.validate_tick(tick, now_utc=datetime.now(UTC))
+            if not verdict.is_valid:
+                logger.debug(
+                    "Rejected tick for %s: %s", inst.symbol, verdict.reject_reason
+                )
+                continue
+            self._store.record_tick(tick)
+            accepted += 1
+            for tf in self._timeframes:
+                closed = self._get_builder(inst, tf).ingest_tick(tick)
+                if closed is not None:
+                    self._store.record_candle(closed)
+            await self._ws_hub.broadcast("market", "market.tick.valid", _tick_ws_payload(tick))
+        return accepted
+
+    async def run(self) -> None:
+        """Continuously backfill (once) and poll ticks until cancelled or stopped."""
+        client = self._http_client or httpx.AsyncClient(timeout=5.0)
+        backoff = self._poll_interval
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    if not self._backfilled:
+                        await self.backfill_once(client)
+                    await self.poll_ticks_once(client)
+                    backoff = self._poll_interval
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.warning(
+                        "MT5 gateway unreachable or returned error (%s); retrying in %.1fs",
+                        exc,
+                        backoff,
+                    )
+                    backoff = min(15.0, max(1.0, backoff * 2.0))
+                try:
+                    await asyncio.wait_for(self._stop_event.wait(), timeout=backoff)
+                except TimeoutError:
+                    continue
+        finally:
+            if self._owns_client:
+                await client.aclose()
+
+    def stop(self) -> None:
+        self._stop_event.set()

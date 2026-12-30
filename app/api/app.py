@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import asyncio
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -24,6 +26,7 @@ from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import KillSwitchState, Role
 from app.execution.paper_sim import PaperSimulatorAdapter
 from app.market_data.calendar import EconomicCalendarGuard
+from app.market_data.mt5_feed import MT5MarketFeedWorker
 from app.market_data.store import MarketDataStore
 from app.portfolio.manager import PortfolioManager
 from app.risk.engine import DeterministicRiskEngine
@@ -67,19 +70,50 @@ def create_app(
 
     docs_url = "/docs" if cfg.app_env == "local_dev" else None
     redoc_url = "/redoc" if cfg.app_env == "local_dev" else None
+    ws_hub = WsConnectionHub()
+    market_store = MarketDataStore()
+    feed_worker: MT5MarketFeedWorker | None = None
+    if cfg.mt5_market_feed_enabled:
+        feed_worker = MT5MarketFeedWorker(
+            gateway_url=cfg.mt5_gateway_url,
+            market_store=market_store,
+            ws_hub=ws_hub,
+            poll_interval_seconds=cfg.mt5_poll_interval_seconds,
+            backfill_bars=cfg.mt5_backfill_bars,
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        task: asyncio.Task[None] | None = None
+        if feed_worker is not None:
+            task = asyncio.create_task(feed_worker.run(), name="mt5-market-feed")
+        try:
+            yield
+        finally:
+            if feed_worker is not None:
+                feed_worker.stop()
+            if task is not None:
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+
     app = FastAPI(
         title="AI Forex Control Plane (DEMO ONLY)",
         version="0.1.0",
         docs_url=docs_url,
         redoc_url=redoc_url,
+        lifespan=lifespan,
     )
     app.state.settings = cfg
     app.state.audit_log = audit
     app.state.kill_switch = ks
     app.state.auth_service = auth
-    app.state.ws_hub = WsConnectionHub()
+    app.state.ws_hub = ws_hub
     app.state.event_bus = AsyncIOEventBus()
-    app.state.market_store = MarketDataStore()
+    app.state.market_store = market_store
+    app.state.market_feed_worker = feed_worker
     app.state.calendar_guard = EconomicCalendarGuard()
     risk_policy = load_risk_policy()
     risk_engine = DeterministicRiskEngine(

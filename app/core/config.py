@@ -54,6 +54,10 @@ class ApiControlSettings(BaseSettings):
     operator_password_hash: SecretStr | None = None
     viewer_username: str = "viewer"
     viewer_password_hash: SecretStr | None = None
+    mt5_market_feed_enabled: bool = False
+    mt5_gateway_url: str = "http://127.0.0.1:8787"
+    mt5_poll_interval_seconds: float = Field(default=1.0, ge=0.25, le=10.0)
+    mt5_backfill_bars: int = Field(default=250, ge=1, le=1000)
 
     @field_validator("host")
     @classmethod
@@ -61,4 +65,15 @@ class ApiControlSettings(BaseSettings):
         # Phase 1 default: local-only loopback binding (ADR-001 §4).
         if value not in {"127.0.0.1", "::1", "localhost"}:
             raise ValueError("API_HOST must be loopback (127.0.0.1) in Phase 1")
+        return value
+
+    @field_validator("mt5_gateway_url")
+    @classmethod
+    def enforce_loopback_mt5_gateway(cls, value: str) -> str:
+        if not (
+            value.startswith("http://127.0.0.1")
+            or value.startswith("http://localhost")
+            or value.startswith("http://[::1]")
+        ):
+            raise ValueError("API_MT5_GATEWAY_URL must target loopback (http://127.0.0.1:...)")
         return value
