@@ -107,6 +107,16 @@ class ActiveBlackoutDTO(BaseModel):
     ends_at_utc: datetime
 
 
+class NextBlackoutDTO(BaseModel):
+    """Next scheduled trading blackout window (frontend_spec GAP-10)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["NEWS", "ROLLOVER", "SESSION", "FRIDAY_CUTOFF"]
+    label: str
+    starts_at_utc: datetime
+
+
 class SessionStateDTO(BaseModel):
     """DST-safe Forex session & blackout state snapshot."""
 
@@ -116,3 +126,4 @@ class SessionStateDTO(BaseModel):
     active_sessions: list[Literal["SYDNEY", "TOKYO", "LONDON", "NEW_YORK"]]
     stale_regime: Literal["ACTIVE_5S", "OFFPEAK_15S"]
     active_blackout: ActiveBlackoutDTO | None = None
+    next_blackout: NextBlackoutDTO | None = None
