@@ -224,3 +224,44 @@ async def test_feed_worker_leaves_store_empty_when_gateway_offline() -> None:
 def test_api_settings_rejects_non_loopback_gateway_url() -> None:
     with pytest.raises(ValueError, match="loopback"):
         ApiControlSettings(mt5_gateway_url="http://10.0.0.5:8787")
+
+
+@pytest.mark.asyncio
+async def test_feed_worker_normalizes_broker_utc_plus_2_offset_and_keeps_stale_check() -> None:
+    now = datetime.now(UTC)
+    call_count = {"EURUSD": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sym = request.url.params["symbol"]
+        if request.url.path == "/v1/market/tick":
+            if sym == "EURUSD":
+                call_count["EURUSD"] += 1
+                # First tick is fresh on UTC+2 broker clock; second tick is stale (-30s)
+                offset_s = 7200 if call_count["EURUSD"] == 1 else 7200 - 30
+                return httpx.Response(
+                    200,
+                    json={
+                        "symbol": sym,
+                        "bid": "1.06265",
+                        "ask": "1.06268",
+                        "ts_utc": (now + timedelta(seconds=offset_s)).isoformat(),
+                    },
+                )
+            return httpx.Response(404)
+        return httpx.Response(404)
+
+    store = MarketDataStore()
+    hub = _RecordingHub()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        worker = MT5MarketFeedWorker(
+            gateway_url="http://127.0.0.1:8787",
+            market_store=store,
+            ws_hub=hub,
+            http_client=client,
+        )
+        # Fresh UTC+2 tick is normalized and accepted
+        assert await worker.poll_ticks_once(client) == 1
+        assert len(hub.broadcasts) == 1
+        # Subsequent stale tick on the same UTC+2 clock is STILL rejected
+        assert await worker.poll_ticks_once(client) == 0
+        assert len(hub.broadcasts) == 1

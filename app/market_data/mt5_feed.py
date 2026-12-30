@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -52,6 +52,20 @@ def _tick_ws_payload(tick: TickEvent) -> dict[str, Any]:
     }
 
 
+def _detect_whole_hour_offset(broker_ts_utc: datetime, now_utc: datetime) -> int:
+    """Return whole-hour offset seconds (broker_time - real_utc) if within [-12h, +14h].
+
+    MT5 brokers (e.g. MetaQuotes-Demo) often encode server local time (UTC+2/UTC+3)
+    inside epoch timestamps. Normalizing only the whole-hour offset preserves
+    stale-tick, future-skew, and monotonicity checks in DataQualityValidator.
+    """
+    diff_sec = (broker_ts_utc - now_utc).total_seconds()
+    hours = round(diff_sec / 3600.0)
+    if -12 <= hours <= 14 and abs(diff_sec - hours * 3600.0) <= 30.0:
+        return int(hours * 3600)
+    return 0
+
+
 class MT5MarketFeedWorker:
     """Fetches completed historical candles and live ticks from `services/mt5_gateway`."""
 
@@ -78,7 +92,21 @@ class MT5MarketFeedWorker:
         self._owns_client = http_client is None
         self._builders: dict[tuple[str, Timeframe], CandleBuilder] = {}
         self._backfilled = False
+        self._broker_offset_seconds: int | None = None
         self._stop_event = asyncio.Event()
+
+    def _normalize_ts(self, broker_ts_utc: datetime, now_utc: datetime) -> datetime:
+        if self._broker_offset_seconds is None:
+            detected = _detect_whole_hour_offset(broker_ts_utc, now_utc)
+            if detected != 0:
+                self._broker_offset_seconds = detected
+                logger.info(
+                    "Detected MT5 broker server clock offset of %+dh from UTC; normalizing timestamps",
+                    detected // 3600,
+                )
+            else:
+                return broker_ts_utc
+        return broker_ts_utc - timedelta(seconds=self._broker_offset_seconds)
 
     def _get_builder(self, inst: InstrumentDTO, tf: Timeframe) -> CandleBuilder:
         key = (inst.symbol, tf)
@@ -141,7 +169,9 @@ class MT5MarketFeedWorker:
             data = resp.json()
             bid = Decimal(str(data["bid"]))
             ask = Decimal(str(data["ask"]))
-            ts_utc = datetime.fromisoformat(data["ts_utc"]).astimezone(UTC)
+            now_utc = datetime.now(UTC)
+            raw_ts_utc = datetime.fromisoformat(data["ts_utc"]).astimezone(UTC)
+            ts_utc = self._normalize_ts(raw_ts_utc, now_utc)
             tick = TickEvent(
                 symbol=inst.symbol,
                 bid=bid,
@@ -149,7 +179,7 @@ class MT5MarketFeedWorker:
                 spread_pips=_spread_pips(bid, ask, inst.pip_size),
                 ts_utc=ts_utc,
             )
-            verdict = self._validator.validate_tick(tick, now_utc=datetime.now(UTC))
+            verdict = self._validator.validate_tick(tick, now_utc=now_utc)
             if not verdict.is_valid:
                 logger.debug(
                     "Rejected tick for %s: %s", inst.symbol, verdict.reject_reason
