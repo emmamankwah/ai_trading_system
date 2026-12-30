@@ -1,8 +1,9 @@
 import * as Tabs from '@radix-ui/react-tabs';
-import { Lock } from 'lucide-react';
+import { Check, Lock, X } from 'lucide-react';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { HealthBadge } from '@/components/StatusBadge';
 import { useAlerts, useAuditEvents, useSystemHealth } from '@/hooks/useDashboardData';
+import { formatUtcShort } from '@/lib/decimal';
 
 export function SystemPage() {
   const health = useSystemHealth();
@@ -26,25 +27,57 @@ export function SystemPage() {
         </section>
 
         <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
-          <h2 className="text-sm font-semibold text-[#E6EDF3]">MT5 Demo Verification</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-[#E6EDF3]">MT5 Demo Verification</h2>
+            {health.data && (
+              <span
+                className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                  health.data.demo_verified
+                    ? 'bg-[#3FB950]/15 text-[#3FB950]'
+                    : 'bg-[#2A3444] text-[#9AA7B4]'
+                }`}
+              >
+                {health.data.demo_verified ? 'VERIFIED' : 'UNVERIFIED'}
+              </span>
+            )}
+          </div>
           {health.data ? (
-            <div className="mt-2 space-y-1 text-xs text-[#9AA7B4]">
-              <div>
-                Login (masked):{' '}
-                <span className="font-mono-num text-[#E6EDF3]">
-                  {health.data.account_login_masked ?? '—'}
-                </span>
+            <div className="mt-2 space-y-2 text-xs text-[#9AA7B4]">
+              <div className="flex flex-wrap gap-x-5 gap-y-1">
+                <div>
+                  Login (masked):{' '}
+                  <span className="font-mono-num text-[#E6EDF3]">
+                    {health.data.account_login_masked ?? '—'}
+                  </span>
+                </div>
+                <div>
+                  Margin mode:{' '}
+                  <span className="font-mono-num text-[#E6EDF3]">
+                    {health.data.margin_mode ?? '—'}
+                  </span>
+                </div>
+                <div>
+                  Reconciliation: {health.data.reconciliation.status} (
+                  {formatUtcShort(health.data.reconciliation.last_run_utc)})
+                </div>
               </div>
-              <div>
-                Margin mode:{' '}
-                <span className="font-mono-num text-[#E6EDF3]">
-                  {health.data.margin_mode ?? '—'}
-                </span>
-              </div>
-              <div>
-                Reconciliation: {health.data.reconciliation.status} (
-                {health.data.reconciliation.last_run_utc ?? 'never'})
-              </div>
+              {health.data.demo_verification && health.data.demo_verification.length > 0 && (
+                <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
+                  {health.data.demo_verification.map((item) => (
+                    <div
+                      key={item.check}
+                      className="flex items-center justify-between rounded border border-[#2A3444] bg-[#0B0F14] px-2 py-1 text-[11px]"
+                    >
+                      <span className="truncate text-[#C9D4DF]">{item.check}</span>
+                      {item.passed ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#3FB950]" aria-hidden="true" />
+                      ) : (
+                        <X className="h-3.5 w-3.5 shrink-0 text-[#F85149]" aria-hidden="true" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <p className="mt-2 text-xs text-[#7D8A99]">
@@ -90,7 +123,7 @@ export function SystemPage() {
                 <tr>
                   <th className="py-2">Component</th>
                   <th className="py-2">State</th>
-                  <th className="py-2">Last Heartbeat</th>
+                  <th className="py-2">Last Heartbeat (UTC)</th>
                   <th className="py-2">Detail</th>
                 </tr>
               </thead>
@@ -102,7 +135,7 @@ export function SystemPage() {
                       <HealthBadge level={c.level} label={c.level} />
                     </td>
                     <td className="py-2 font-mono-num text-[#9AA7B4]">
-                      {c.last_heartbeat_utc ?? '—'}
+                      {formatUtcShort(c.last_heartbeat_utc)}
                     </td>
                     <td className="py-2 text-[#9AA7B4]">{c.detail ?? '—'}</td>
                   </tr>
@@ -137,7 +170,7 @@ export function SystemPage() {
                     <span>
                       #{ev.seq_id} · {ev.event_type}
                     </span>
-                    <span>{ev.occurred_at_utc}</span>
+                    <span>{formatUtcShort(ev.occurred_at_utc)}</span>
                   </div>
                   <pre className="mt-1 overflow-x-auto text-[11px] text-[#E6EDF3]">
                     {JSON.stringify(ev.payload, null, 2)}
