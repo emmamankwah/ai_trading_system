@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
@@ -159,6 +160,15 @@ def parse_faireconomy_events(
     return events
 
 
+@dataclass(frozen=True)
+class CalendarFeedHealthSnapshot:
+    """Non-blocking calendar feed health snapshot read by `/api/v1/system/health`."""
+
+    last_refresh_utc: datetime | None
+    events_count: int
+    last_error: str | None
+
+
 class CalendarFeedWorker:
     """Polls an HTTPS economic calendar JSON feed and updates `EconomicCalendarGuard`."""
 
@@ -181,6 +191,16 @@ class CalendarFeedWorker:
         self._owns_client = http_client is None
         self._last_fingerprint: tuple[tuple[str, str, str], ...] | None = None
         self._stop_event = asyncio.Event()
+        self._last_refresh_utc: datetime | None = None
+        self._events_count = 0
+        self._last_error: str | None = None
+
+    def health_snapshot(self) -> CalendarFeedHealthSnapshot:
+        return CalendarFeedHealthSnapshot(
+            last_refresh_utc=self._last_refresh_utc,
+            events_count=self._events_count,
+            last_error=self._last_error,
+        )
 
     async def refresh_once(self, client: httpx.AsyncClient) -> int:
         """Fetch, sanitize, replace guard events, and broadcast WS event on change."""
@@ -197,6 +217,9 @@ class CalendarFeedWorker:
             ingested_at_utc=now,
         )
         count = self._guard.replace_events(events)
+        self._last_refresh_utc = now
+        self._events_count = count
+        self._last_error = None
         fingerprint = tuple((ev.event_id, ev.actual or "", ev.forecast or "") for ev in events)
         if fingerprint != self._last_fingerprint:
             self._last_fingerprint = fingerprint
@@ -220,6 +243,7 @@ class CalendarFeedWorker:
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
+                    self._last_error = str(exc)[:200]
                     retry_base = 60.0 if backoff >= self._poll_interval else backoff * 2.0
                     backoff = min(1800.0, max(60.0, retry_base))
                     logger.warning(
