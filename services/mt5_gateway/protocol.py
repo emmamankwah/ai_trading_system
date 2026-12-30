@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Protocol
 
@@ -11,6 +12,27 @@ from services.mt5_gateway.demo_guard import AccountSnapshot
 TRADE_RETCODE_DONE = 10009
 TRADE_RETCODE_DONE_PARTIAL = 10010
 TRADE_RETCODE_PLACED = 10008
+
+
+@dataclass(frozen=True)
+class BrokerTick:
+    symbol: str
+    bid: Decimal
+    ask: Decimal
+    ts_utc: datetime
+
+
+@dataclass(frozen=True)
+class BrokerBar:
+    symbol: str
+    timeframe: str
+    open_time_utc: datetime
+    open: Decimal
+    high: Decimal
+    low: Decimal
+    close: Decimal
+    tick_volume: int
+    spread_pts: int | None = None
 
 
 @dataclass(frozen=True)
@@ -41,6 +63,10 @@ class MT5ClientProtocol(Protocol):
     def get_account_snapshot(self) -> AccountSnapshot: ...
 
     def list_positions(self) -> list[BrokerPosition]: ...
+
+    def get_tick(self, symbol: str) -> BrokerTick | None: ...
+
+    def get_rates(self, symbol: str, timeframe: str, count: int) -> list[BrokerBar]: ...
 
     def order_check(
         self,
