@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 from app.core.crypto import verify_payload
 from app.domain.enums import ExecutionMode, OrderStatus
@@ -84,7 +88,8 @@ class MT5DemoGateway:
         if not guard_report.passed:
             self._bridge.run(self._client.shutdown)
             self._started = False
-            raise DemoGuardError(f"DemoGuard check failed: {'; '.join(guard_report.failure_reasons)}")
+            reasons = "; ".join(guard_report.failure_reasons)
+            raise DemoGuardError(f"DemoGuard check failed: {reasons}")
         return self._bridge.run(lambda: self._client.get_tick(symbol))
 
     def get_rates(self, symbol: str, timeframe: str, count: int) -> list[BrokerBar]:
@@ -97,7 +102,8 @@ class MT5DemoGateway:
         if not guard_report.passed:
             self._bridge.run(self._client.shutdown)
             self._started = False
-            raise DemoGuardError(f"DemoGuard check failed: {'; '.join(guard_report.failure_reasons)}")
+            reasons = "; ".join(guard_report.failure_reasons)
+            raise DemoGuardError(f"DemoGuard check failed: {reasons}")
         return self._bridge.run(lambda: self._client.get_rates(symbol, timeframe, count))
 
     def execute_order(
@@ -228,7 +234,7 @@ class MT5DemoGateway:
         return status_order(OrderStatus.BROKER_REJECTED, result.retcode), None
 
 
-def create_gateway_app(gateway: MT5DemoGateway):
+def create_gateway_app(gateway: MT5DemoGateway) -> FastAPI:
     """Create the loopback-only read-only market data FastAPI app for Trust Zone 4.
 
     Exposes ZERO order execution endpoints and ZERO credentials.
