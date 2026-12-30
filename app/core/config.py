@@ -58,6 +58,9 @@ class ApiControlSettings(BaseSettings):
     mt5_gateway_url: str = "http://127.0.0.1:8787"
     mt5_poll_interval_seconds: float = Field(default=1.0, ge=0.25, le=10.0)
     mt5_backfill_bars: int = Field(default=250, ge=1, le=1000)
+    calendar_feed_enabled: bool = False
+    calendar_feed_url: str = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
+    calendar_poll_interval_seconds: float = Field(default=900.0, ge=60.0, le=86400.0)
 
     @field_validator("host")
     @classmethod
@@ -76,4 +79,11 @@ class ApiControlSettings(BaseSettings):
             or value.startswith("http://[::1]")
         ):
             raise ValueError("API_MT5_GATEWAY_URL must target loopback (http://127.0.0.1:...)")
+        return value
+
+    @field_validator("calendar_feed_url")
+    @classmethod
+    def enforce_https_calendar_feed(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError("API_CALENDAR_FEED_URL must use https://")
         return value

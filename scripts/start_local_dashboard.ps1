@@ -2,10 +2,13 @@
 .SYNOPSIS
     Start the local AI Forex FastAPI backend (127.0.0.1:8000) and React dashboard (127.0.0.1:5173).
     Zero hardcoded credentials: reads API_OPERATOR_PASSWORD_HASH from env or prompts securely.
-    Pass -EnableMt5Feed to stream real demo market data from services/mt5_gateway (127.0.0.1:8787).
+    Pass -EnableMt5Feed to stream real demo market data from services/mt5_gateway (127.0.0.1:8787)
+    and auto-enable the live economic calendar feed.
+    Pass -EnableCalendarFeed to enable only the live economic calendar feed.
 #>
 param(
-    [switch]$EnableMt5Feed
+    [switch]$EnableMt5Feed,
+    [switch]$EnableCalendarFeed
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +39,11 @@ if ($EnableMt5Feed) {
     $env:API_MT5_MARKET_FEED_ENABLED = 'true'
     Write-Host 'MT5 Demo market feed ENABLED (expects gateway on http://127.0.0.1:8787).'
     Write-Host 'Start gateway in another shell with: .venv\Scripts\python -m scripts.run_mt5_gateway'
+}
+
+if ($EnableMt5Feed -or $EnableCalendarFeed) {
+    $env:API_CALENDAR_FEED_ENABLED = 'true'
+    Write-Host 'Live Economic Calendar feed ENABLED (HTTPS poll every 15m).'
 }
 
 Write-Host 'Starting FastAPI Control Plane on http://127.0.0.1:8000 (DEMO / PAPER ONLY)...'

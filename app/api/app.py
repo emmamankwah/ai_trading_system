@@ -26,6 +26,7 @@ from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import KillSwitchState, Role
 from app.execution.paper_sim import PaperSimulatorAdapter
 from app.market_data.calendar import EconomicCalendarGuard
+from app.market_data.calendar_feed import CalendarFeedWorker
 from app.market_data.mt5_feed import MT5MarketFeedWorker
 from app.market_data.store import MarketDataStore
 from app.portfolio.manager import PortfolioManager
@@ -72,6 +73,7 @@ def create_app(
     redoc_url = "/redoc" if cfg.app_env == "local_dev" else None
     ws_hub = WsConnectionHub()
     market_store = MarketDataStore()
+    calendar_guard = EconomicCalendarGuard()
     feed_worker: MT5MarketFeedWorker | None = None
     if cfg.mt5_market_feed_enabled:
         feed_worker = MT5MarketFeedWorker(
@@ -82,17 +84,37 @@ def create_app(
             backfill_bars=cfg.mt5_backfill_bars,
         )
 
+    calendar_worker: CalendarFeedWorker | None = None
+    if cfg.calendar_feed_enabled:
+        allowed_currencies = {
+            ccy
+            for inst in market_store.list_instruments()
+            if inst.is_active
+            for ccy in (inst.base_ccy, inst.quote_ccy)
+        } or {"EUR", "GBP", "USD", "JPY"}
+        calendar_worker = CalendarFeedWorker(
+            feed_url=cfg.calendar_feed_url,
+            calendar_guard=calendar_guard,
+            ws_hub=ws_hub,
+            allowed_currencies=allowed_currencies,
+            poll_interval_seconds=cfg.calendar_poll_interval_seconds,
+        )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        task: asyncio.Task[None] | None = None
+        tasks: list[asyncio.Task[None]] = []
         if feed_worker is not None:
-            task = asyncio.create_task(feed_worker.run(), name="mt5-market-feed")
+            tasks.append(asyncio.create_task(feed_worker.run(), name="mt5-market-feed"))
+        if calendar_worker is not None:
+            tasks.append(asyncio.create_task(calendar_worker.run(), name="calendar-feed"))
         try:
             yield
         finally:
             if feed_worker is not None:
                 feed_worker.stop()
-            if task is not None:
+            if calendar_worker is not None:
+                calendar_worker.stop()
+            for task in tasks:
                 task.cancel()
                 try:
                     await task
@@ -114,7 +136,8 @@ def create_app(
     app.state.event_bus = AsyncIOEventBus()
     app.state.market_store = market_store
     app.state.market_feed_worker = feed_worker
-    app.state.calendar_guard = EconomicCalendarGuard()
+    app.state.calendar_guard = calendar_guard
+    app.state.calendar_feed_worker = calendar_worker
     risk_policy = load_risk_policy()
     risk_engine = DeterministicRiskEngine(
         policy=risk_policy,
