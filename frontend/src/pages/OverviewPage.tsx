@@ -10,7 +10,13 @@ import {
   useRiskPolicy,
   useRiskVerdicts,
 } from '@/hooks/useDashboardData';
-import { formatMoney, isNegativeDecimal, isPositiveDecimal, toChartNumber } from '@/lib/decimal';
+import {
+  formatMoney,
+  formatUtcShort,
+  isNegativeDecimal,
+  isPositiveDecimal,
+  toChartNumber,
+} from '@/lib/decimal';
 
 export function OverviewPage() {
   const portfolio = usePortfolio();
@@ -45,7 +51,9 @@ export function OverviewPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-[#E6EDF3]">Command Center</h1>
         {p && (
-          <span className="font-mono-num text-xs text-[#9AA7B4]">as of {p.captured_at_utc}</span>
+          <span className="font-mono-num text-xs text-[#9AA7B4]">
+            as of {formatUtcShort(p.captured_at_utc)} UTC
+          </span>
         )}
       </div>
 
@@ -112,8 +120,11 @@ export function OverviewPage() {
               </div>
               {killSwitch.data && (
                 <p className="text-[#9AA7B4]">
-                  Changed <span className="font-mono-num">{killSwitch.data.updated_at_utc}</span> by{' '}
-                  {killSwitch.data.updated_by} · {killSwitch.data.trigger_reason ?? '—'}
+                  Changed{' '}
+                  <span className="font-mono-num">
+                    {formatUtcShort(killSwitch.data.updated_at_utc)} UTC
+                  </span>{' '}
+                  by {killSwitch.data.updated_by} · {killSwitch.data.trigger_reason ?? '—'}
                 </p>
               )}
             </div>
@@ -171,9 +182,26 @@ export function OverviewPage() {
           ) : positions.data && positions.data.length === 0 ? (
             <EmptyStateCard message="No open demo positions" />
           ) : (
-            <p className="text-xs text-[#E6EDF3]">
-              {positions.data?.length} open position(s) active.
-            </p>
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <tr>
+                  <th className="py-1">Pair</th>
+                  <th className="py-1">Side</th>
+                  <th className="py-1 text-right">Lots</th>
+                  <th className="py-1 text-right">P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody>
+                {positions.data?.slice(0, 5).map((pos) => (
+                  <tr key={pos.position_id} className="border-b border-[#2A3444]/60">
+                    <td className="py-1.5 font-medium text-[#E6EDF3]">{pos.symbol}</td>
+                    <td className="py-1.5">{pos.side}</td>
+                    <td className="py-1.5 text-right font-mono-num">{pos.remaining_lot}</td>
+                    <td className="py-1.5 text-right font-mono-num">{renderPnl(pos.unrealized_pnl)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </section>
       </div>
@@ -188,7 +216,26 @@ export function OverviewPage() {
             </Link>
           </div>
           <QueryPanelState isLoading={alerts.isLoading} error={alerts.error} title="Alerts" />
-          {alerts.data && alerts.data.length === 0 && <EmptyStateCard message="No active alerts" />}
+          {alerts.data && alerts.data.length === 0 ? (
+            <EmptyStateCard message="No active alerts" />
+          ) : alerts.data && alerts.data.length > 0 ? (
+            <ul className="space-y-1.5 text-xs">
+              {alerts.data.slice(0, 5).map((al) => (
+                <li
+                  key={al.id}
+                  className="flex items-center justify-between gap-2 border-b border-[#2A3444]/60 py-1.5"
+                >
+                  <span className="truncate text-[#E6EDF3]">
+                    <span className="font-semibold text-[#D29922]">{al.severity}</span> ·{' '}
+                    {al.message}
+                  </span>
+                  <span className="shrink-0 font-mono-num text-[#9AA7B4]">
+                    {formatUtcShort(al.created_at_utc)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </section>
 
         <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
@@ -203,9 +250,42 @@ export function OverviewPage() {
             error={verdicts.error}
             title="Risk Verdicts"
           />
-          {verdicts.data && verdicts.data.items.length === 0 && (
+          {verdicts.data && verdicts.data.items.length === 0 ? (
             <EmptyStateCard message="No risk decisions recorded yet" />
-          )}
+          ) : verdicts.data && verdicts.data.items.length > 0 ? (
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <tr>
+                  <th className="py-1">Time</th>
+                  <th className="py-1">Pair</th>
+                  <th className="py-1">Verdict</th>
+                  <th className="py-1 text-right">Code</th>
+                </tr>
+              </thead>
+              <tbody>
+                {verdicts.data.items.slice(0, 5).map((v) => (
+                  <tr key={v.decision_id} className="border-b border-[#2A3444]/60">
+                    <td className="py-1 font-mono-num text-[#9AA7B4]">
+                      {formatUtcShort(v.decided_at_utc)}
+                    </td>
+                    <td className="py-1 font-medium text-[#E6EDF3]">
+                      {v.symbol} {v.side}
+                    </td>
+                    <td
+                      className={`py-1 font-semibold ${
+                        v.verdict === 'APPROVED' ? 'text-[#26A69A]' : 'text-[#EF5350]'
+                      }`}
+                    >
+                      {v.verdict}
+                    </td>
+                    <td className="py-1 text-right font-mono-num text-[#9AA7B4]">
+                      {v.primary_code ?? '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : null}
         </section>
       </div>
     </div>

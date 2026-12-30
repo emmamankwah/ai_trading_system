@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { OrderStatusBadge } from '@/components/StatusBadge';
 import { useClosedTrades, useOpenPositions, useOrders, useSessionMe } from '@/hooks/useDashboardData';
-import { sanitizeCsvCell, sanitizeCsvHeaderValue } from '@/lib/decimal';
+import { formatUtcShort, sanitizeCsvCell, sanitizeCsvHeaderValue } from '@/lib/decimal';
 import type { ClosedTrade } from '@/types/domain';
 
 export function PositionsPage() {
@@ -149,7 +149,9 @@ export function PositionsPage() {
                     <td className="py-2">
                       <OrderStatusBadge status={o.status} />
                     </td>
-                    <td className="py-2 font-mono-num text-[#9AA7B4]">{o.updated_at_utc}</td>
+                    <td className="py-2 font-mono-num text-[#9AA7B4]">
+                      {formatUtcShort(o.updated_at_utc)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -178,6 +180,41 @@ export function PositionsPage() {
             />
           ) : history.data && history.data.items.length === 0 ? (
             <EmptyStateCard message="No closed demo trades yet" />
+          ) : history.data && history.data.items.length > 0 ? (
+            <div className="overflow-x-auto rounded-md border border-[#2A3444] bg-[#121821] p-3">
+              <table className="w-full min-w-[680px] text-left text-xs">
+                <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                  <tr>
+                    <th className="py-1.5 pr-3">Closed (UTC)</th>
+                    <th className="py-1.5 pr-3">Pair</th>
+                    <th className="py-1.5 pr-3">Side</th>
+                    <th className="py-1.5 pr-3 text-right">Lots</th>
+                    <th className="py-1.5 pr-3 text-right">Entry</th>
+                    <th className="py-1.5 pr-3 text-right">Exit</th>
+                    <th className="py-1.5 pr-3 text-right">Net P&amp;L</th>
+                    <th className="py-1.5">Reason</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.data.items.map((t) => (
+                    <tr key={t.position_id} className="border-b border-[#2A3444]/60">
+                      <td className="py-1.5 pr-3 font-mono-num text-[#9AA7B4]">
+                        {formatUtcShort(t.closed_at_utc)}
+                      </td>
+                      <td className="py-1.5 pr-3 font-medium text-[#E6EDF3]">{t.symbol}</td>
+                      <td className="py-1.5 pr-3">{t.side}</td>
+                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.lots}</td>
+                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.entry_price}</td>
+                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.exit_price}</td>
+                      <td className="py-1.5 pr-3 text-right font-mono-num font-semibold">
+                        {t.net_pnl}
+                      </td>
+                      <td className="py-1.5 text-[#9AA7B4]">{t.close_reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </Tabs.Content>
       </Tabs.Root>
