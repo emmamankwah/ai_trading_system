@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -66,6 +67,21 @@ def _detect_whole_hour_offset(broker_ts_utc: datetime, now_utc: datetime) -> int
     return 0
 
 
+@dataclass(frozen=True)
+class MT5FeedHealthSnapshot:
+    """Non-blocking health snapshot read by `/api/v1/system/health`."""
+
+    gateway_reachable: bool
+    demo_verified: bool
+    account_login_masked: str | None
+    margin_mode: str | None
+    demo_checks: list[dict[str, object]] | None
+    last_gateway_ok_utc: datetime | None
+    last_tick_utc: datetime | None
+    backfilled_bars: int
+    last_error: str | None
+
+
 class MT5MarketFeedWorker:
     """Fetches completed historical candles and live ticks from `services/mt5_gateway`."""
 
@@ -94,6 +110,50 @@ class MT5MarketFeedWorker:
         self._backfilled = False
         self._broker_offset_seconds: int | None = None
         self._stop_event = asyncio.Event()
+        self._gateway_reachable = False
+        self._demo_verified = False
+        self._account_login_masked: str | None = None
+        self._margin_mode: str | None = None
+        self._demo_checks: list[dict[str, object]] | None = None
+        self._last_gateway_ok_utc: datetime | None = None
+        self._last_tick_utc: datetime | None = None
+        self._backfilled_bars = 0
+        self._last_error: str | None = None
+        self._last_health_poll_utc: datetime | None = None
+
+    def health_snapshot(self) -> MT5FeedHealthSnapshot:
+        return MT5FeedHealthSnapshot(
+            gateway_reachable=self._gateway_reachable,
+            demo_verified=self._demo_verified,
+            account_login_masked=self._account_login_masked,
+            margin_mode=self._margin_mode,
+            demo_checks=list(self._demo_checks) if self._demo_checks is not None else None,
+            last_gateway_ok_utc=self._last_gateway_ok_utc,
+            last_tick_utc=self._last_tick_utc,
+            backfilled_bars=self._backfilled_bars,
+            last_error=self._last_error,
+        )
+
+    async def poll_gateway_health(self, client: httpx.AsyncClient) -> bool:
+        """Query the gateway's read-only `/v1/health` endpoint and update snapshot."""
+        resp = await client.get(f"{self._gateway_url}/v1/health")
+        resp.raise_for_status()
+        data = resp.json()
+        now = datetime.now(UTC)
+        self._gateway_reachable = True
+        self._demo_verified = bool(isinstance(data, dict) and data.get("status") == "ok")
+        if isinstance(data, dict):
+            login_masked = data.get("account_login_masked")
+            self._account_login_masked = str(login_masked) if login_masked is not None else None
+            margin_mode = data.get("margin_mode")
+            self._margin_mode = str(margin_mode) if margin_mode is not None else None
+            checks = data.get("checks")
+            if isinstance(checks, list):
+                self._demo_checks = [c for c in checks if isinstance(c, dict)]
+        self._last_gateway_ok_utc = now
+        self._last_health_poll_utc = now
+        self._last_error = None
+        return self._demo_verified
 
     def _normalize_ts(self, broker_ts_utc: datetime, now_utc: datetime) -> datetime:
         if self._broker_offset_seconds is None:
@@ -151,6 +211,8 @@ class MT5MarketFeedWorker:
                     self._store.record_candle(candle)
                     inserted += 1
         self._backfilled = True
+        self._backfilled_bars = inserted
+        self._last_error = None
         logger.info("Backfilled %d completed candles from MT5 gateway", inserted)
         return inserted
 
@@ -192,6 +254,9 @@ class MT5MarketFeedWorker:
                 if closed is not None:
                     self._store.record_candle(closed)
             await self._ws_hub.broadcast("market", "market.tick.valid", _tick_ws_payload(tick))
+        if accepted > 0:
+            self._last_tick_utc = datetime.now(UTC)
+            self._last_error = None
         return accepted
 
     async def run(self) -> None:
@@ -201,6 +266,12 @@ class MT5MarketFeedWorker:
         try:
             while not self._stop_event.is_set():
                 try:
+                    now = datetime.now(UTC)
+                    if (
+                        self._last_health_poll_utc is None
+                        or (now - self._last_health_poll_utc).total_seconds() >= 15.0
+                    ):
+                        await self.poll_gateway_health(client)
                     if not self._backfilled:
                         await self.backfill_once(client)
                     await self.poll_ticks_once(client)
@@ -208,6 +279,9 @@ class MT5MarketFeedWorker:
                 except asyncio.CancelledError:
                     raise
                 except Exception as exc:
+                    self._gateway_reachable = False
+                    self._demo_verified = False
+                    self._last_error = str(exc)[:200]
                     logger.warning(
                         "MT5 gateway unreachable or returned error (%s); retrying in %.1fs",
                         exc,
