@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from app.analysis.snapshot import build_technical_snapshot
 from app.domain.analysis import TechnicalSnapshotDTO
 from app.domain.enums import Timeframe
 from app.domain.market import (
@@ -66,15 +67,7 @@ def get_analysis(
         )
     store: MarketDataStore = request.app.state.market_store
     bars = store.get_candles(symbol, timeframe, limit=500)
-    return TechnicalSnapshotDTO(
-        symbol=symbol,
-        timeframe=timeframe,
-        status="insufficient_data" if len(bars) < 200 else "ok",
-        bars_available=len(bars),
-        bars_required=200,
-        analyzer_version="phase2-v1",
-        candle_open_time_utc=bars[-1].open_time_utc if bars else None,
-    )
+    return build_technical_snapshot(symbol, timeframe, bars)
 
 
 @router.get("/market/session", response_model=SessionStateDTO)
