@@ -17,6 +17,8 @@ from services.mt5_gateway.protocol import (
     TRADE_RETCODE_DONE,
     TRADE_RETCODE_DONE_PARTIAL,
     TRADE_RETCODE_PLACED,
+    BrokerBar,
+    BrokerTick,
     MT5ClientProtocol,
 )
 from services.mt5_gateway.reconciler import MT5Reconciler, ReconciliationReport
@@ -71,6 +73,32 @@ class MT5DemoGateway:
     def reconcile(self, *, known_tickets: set[str]) -> ReconciliationReport:
         positions = self._bridge.run(self._client.list_positions)
         return MT5Reconciler.reconcile(broker_positions=positions, known_tickets=known_tickets)
+
+    def get_tick(self, symbol: str) -> BrokerTick | None:
+        """Fetch latest quote tick for `symbol` (read-only, demo-guard gated)."""
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            raise DemoGuardError(f"DemoGuard check failed: {'; '.join(guard_report.failure_reasons)}")
+        return self._bridge.run(lambda: self._client.get_tick(symbol))
+
+    def get_rates(self, symbol: str, timeframe: str, count: int) -> list[BrokerBar]:
+        """Fetch completed historical Bid OHLC bars for `symbol` (read-only, demo-guard gated)."""
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            raise DemoGuardError(f"DemoGuard check failed: {'; '.join(guard_report.failure_reasons)}")
+        return self._bridge.run(lambda: self._client.get_rates(symbol, timeframe, count))
 
     def execute_order(
         self,
@@ -198,3 +226,77 @@ class MT5DemoGateway:
         if result.retcode == TRADE_RETCODE_PLACED:
             return status_order(OrderStatus.ACCEPTED_PENDING, result.retcode), None
         return status_order(OrderStatus.BROKER_REJECTED, result.retcode), None
+
+
+def create_gateway_app(gateway: MT5DemoGateway):
+    """Create the loopback-only read-only market data FastAPI app for Trust Zone 4.
+
+    Exposes ZERO order execution endpoints and ZERO credentials.
+    """
+    from fastapi import FastAPI, HTTPException, Query, status
+
+    app = FastAPI(title="MT5 Demo Gateway (Read-Only Market Data)", version="0.1.0")
+    allowed_tf = {"M1", "M5", "M15", "H1", "H4", "D1"}
+
+    @app.get("/v1/health")
+    def health() -> dict[str, object]:
+        report = gateway.last_guard_report
+        return {
+            "status": "ok" if report and report.passed else "not_ready",
+            "mode": "DEMO_MT5",
+            "account_login_masked": report.account_login_masked if report else None,
+            "failure_reasons": report.failure_reasons if report else [],
+        }
+
+    @app.get("/v1/market/tick")
+    def market_tick(symbol: str = Query(..., min_length=1, max_length=20)) -> dict[str, object]:
+        try:
+            tick = gateway.get_tick(symbol)
+        except DemoGuardError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            ) from exc
+        if tick is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"No tick available for {symbol}"
+            )
+        return {
+            "symbol": tick.symbol,
+            "bid": str(tick.bid),
+            "ask": str(tick.ask),
+            "ts_utc": tick.ts_utc.isoformat(),
+        }
+
+    @app.get("/v1/market/rates")
+    def market_rates(
+        symbol: str = Query(..., min_length=1, max_length=20),
+        timeframe: str = Query(default="M15"),
+        count: int = Query(default=250, ge=1, le=1000),
+    ) -> list[dict[str, object]]:
+        if timeframe not in allowed_tf:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"Unsupported timeframe: {timeframe}",
+            )
+        try:
+            bars = gateway.get_rates(symbol, timeframe, count)
+        except DemoGuardError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+            ) from exc
+        return [
+            {
+                "symbol": bar.symbol,
+                "timeframe": bar.timeframe,
+                "open_time_utc": bar.open_time_utc.isoformat(),
+                "open": str(bar.open),
+                "high": str(bar.high),
+                "low": str(bar.low),
+                "close": str(bar.close),
+                "tick_volume": bar.tick_volume,
+                "spread_pts": bar.spread_pts,
+            }
+            for bar in bars
+        ]
+
+    return app
