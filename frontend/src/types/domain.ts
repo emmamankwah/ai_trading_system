@@ -298,6 +298,21 @@ export interface Candle {
   is_session_gap: boolean;
 }
 
+export interface SupportResistanceZoneView {
+  zone_low: DecimalString;
+  zone_high: DecimalString;
+  zone_type: 'support' | 'resistance';
+  touches: number;
+  strength: number;
+  timeframe: Timeframe;
+}
+
+export interface TechnicalChecklistItemView {
+  key: string;
+  passed: boolean | null;
+  label: string;
+}
+
 export interface TechnicalAnalysisView {
   symbol: CanonicalSymbol;
   timeframe: Timeframe;
@@ -310,6 +325,8 @@ export interface TechnicalAnalysisView {
   trend_strength: string | null;
   volatility_class: string | null;
   market_condition: string | null;
+  checklist?: TechnicalChecklistItemView[];
+  sr_zones?: SupportResistanceZoneView[];
 }
 
 export interface CalendarEvent {

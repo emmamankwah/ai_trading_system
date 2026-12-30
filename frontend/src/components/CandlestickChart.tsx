@@ -1,19 +1,26 @@
 import { useEffect, useRef } from 'react';
-import { CandlestickSeries, ColorType, createChart, type UTCTimestamp } from 'lightweight-charts';
+import {
+  CandlestickSeries,
+  ColorType,
+  LineStyle,
+  createChart,
+  type UTCTimestamp,
+} from 'lightweight-charts';
 import { toChartNumber } from '@/lib/decimal';
-import type { Candle } from '@/types/domain';
+import type { Candle, SupportResistanceZoneView } from '@/types/domain';
 
 interface Props {
   candles: Candle[];
   symbol: string;
   timeframe: string;
+  srZones?: SupportResistanceZoneView[];
 }
 
 /**
  * TradingView Lightweight Charts v5 Bid OHLC candlestick chart (Apache 2.0).
  * Uses `toChartNumber()` strictly for chart geometry, never displayed financial text.
  */
-export function CandlestickChart({ candles, symbol, timeframe }: Props) {
+export function CandlestickChart({ candles, symbol, timeframe, srZones }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -60,6 +67,23 @@ export function CandlestickChart({ candles, symbol, timeframe }: Props) {
       }));
 
     series.setData(data);
+
+    // Subtle S/R dashed price lines (top support & resistance zones)
+    if (srZones && srZones.length > 0) {
+      for (const zone of srZones.slice(0, 6)) {
+        const mid = (toChartNumber(zone.zone_low) + toChartNumber(zone.zone_high)) / 2;
+        const isSupport = zone.zone_type === 'support';
+        series.createPriceLine({
+          price: mid,
+          color: isSupport ? 'rgba(63, 185, 80, 0.7)' : 'rgba(248, 81, 73, 0.7)',
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: `${isSupport ? 'S' : 'R'} (${zone.touches}x)`,
+        });
+      }
+    }
+
     chart.timeScale().fitContent();
 
     const onResize = () => {
@@ -73,7 +97,7 @@ export function CandlestickChart({ candles, symbol, timeframe }: Props) {
       window.removeEventListener('resize', onResize);
       chart.remove();
     };
-  }, [candles]);
+  }, [candles, srZones]);
 
   return (
     <div

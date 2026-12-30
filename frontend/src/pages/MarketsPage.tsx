@@ -133,10 +133,110 @@ export function MarketsPage() {
               candles={candles.data ?? []}
               symbol={selectedSymbol}
               timeframe={tf}
+              srZones={analysis.data?.sr_zones}
             />
           )}
         </section>
       </div>
+
+      {analysis.data && analysis.data.status === 'ok' ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-[#E6EDF3]">
+                Technical Analysis ({selectedSymbol} · {tf})
+              </h2>
+              <span className="rounded bg-[#1A2230] px-2 py-0.5 text-xs font-medium text-[#58A6FF]">
+                {analysis.data.market_condition ?? 'unknown'}
+              </span>
+            </div>
+            <div className="mb-3 grid grid-cols-3 gap-2 text-xs">
+              <div className="rounded border border-[#2A3444] bg-[#0B0F14] p-2">
+                <div className="text-[#9AA7B4]">Trend</div>
+                <div className="font-semibold text-[#E6EDF3]">{analysis.data.trend ?? '—'}</div>
+              </div>
+              <div className="rounded border border-[#2A3444] bg-[#0B0F14] p-2">
+                <div className="text-[#9AA7B4]">Strength</div>
+                <div className="font-semibold text-[#E6EDF3]">
+                  {analysis.data.trend_strength ?? '—'}
+                </div>
+              </div>
+              <div className="rounded border border-[#2A3444] bg-[#0B0F14] p-2">
+                <div className="text-[#9AA7B4]">Volatility</div>
+                <div className="font-semibold text-[#E6EDF3]">
+                  {analysis.data.volatility_class ?? '—'}
+                </div>
+              </div>
+            </div>
+            <ul className="space-y-1.5 text-xs">
+              {(analysis.data.checklist ?? []).map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-center justify-between border-b border-[#2A3444]/60 py-1"
+                >
+                  <span className="text-[#E6EDF3]">{item.label}</span>
+                  <span
+                    className={
+                      item.passed === true
+                        ? 'font-semibold text-[#3FB950]'
+                        : item.passed === false
+                          ? 'font-semibold text-[#F85149]'
+                          : 'text-[#9AA7B4]'
+                    }
+                  >
+                    {item.passed === true ? 'PASS' : item.passed === false ? 'FAIL' : 'N/A'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
+            <h2 className="mb-3 text-sm font-semibold text-[#E6EDF3]">
+              Support &amp; Resistance Zones
+            </h2>
+            {!analysis.data.sr_zones || analysis.data.sr_zones.length === 0 ? (
+              <EmptyStateCard message="No confirmed S/R zones detected in current window" />
+            ) : (
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                  <tr>
+                    <th className="py-1.5">Type</th>
+                    <th className="py-1.5 text-right">Zone</th>
+                    <th className="py-1.5 text-right">Touches</th>
+                    <th className="py-1.5 text-right">Strength</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {analysis.data.sr_zones.map((z, idx) => (
+                    <tr
+                      key={`${z.zone_type}-${z.zone_low}-${idx}`}
+                      className="border-b border-[#2A3444]/60"
+                    >
+                      <td
+                        className={`py-1.5 font-semibold uppercase ${
+                          z.zone_type === 'support' ? 'text-[#3FB950]' : 'text-[#F85149]'
+                        }`}
+                      >
+                        {z.zone_type}
+                      </td>
+                      <td className="py-1.5 text-right font-mono-num text-[#E6EDF3]">
+                        {z.zone_low} – {z.zone_high}
+                      </td>
+                      <td className="py-1.5 text-right font-mono-num text-[#9AA7B4]">
+                        {z.touches}
+                      </td>
+                      <td className="py-1.5 text-right font-mono-num text-[#E6EDF3]">
+                        {Math.round(z.strength * 100)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+      ) : null}
 
       <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
         <h2 className="mb-2 text-sm font-semibold text-[#E6EDF3]">Economic Calendar</h2>
