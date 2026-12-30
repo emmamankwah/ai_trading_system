@@ -13,9 +13,9 @@ from typing import Any
 
 import httpx
 
-from app.api.ws import WsConnectionHub
 from app.domain.enums import Timeframe
 from app.domain.market import CandleEvent, InstrumentDTO, TickEvent
+from app.market_data.calendar_feed import EventBroadcaster
 from app.market_data.candle_builder import CandleBuilder
 from app.market_data.store import MarketDataStore
 from app.market_data.validator import DataQualityValidator
@@ -74,7 +74,7 @@ class MT5MarketFeedWorker:
         *,
         gateway_url: str,
         market_store: MarketDataStore,
-        ws_hub: WsConnectionHub,
+        ws_hub: EventBroadcaster,
         poll_interval_seconds: float = 1.0,
         backfill_bars: int = 250,
         timeframes: tuple[Timeframe, ...] = STANDARD_TIMEFRAMES,
@@ -101,7 +101,7 @@ class MT5MarketFeedWorker:
             if detected != 0:
                 self._broker_offset_seconds = detected
                 logger.info(
-                    "Detected MT5 broker server clock offset of %+dh from UTC; normalizing timestamps",
+                    "Detected MT5 broker server clock offset (%+dh from UTC); normalizing",
                     detected // 3600,
                 )
             else:
