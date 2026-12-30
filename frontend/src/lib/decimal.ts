@@ -104,3 +104,65 @@ export function sanitizeCsvCell(value: string): string {
   }
   return value;
 }
+
+/**
+ * Split a DecimalString FX quote into big-figure prefix, 2 bold pip digits, and optional pipette
+ * purely via string manipulation (zero float conversion).
+ * Example: ("1.06265", 5) -> { big: "1.06", pips: "26", pipette: "5" }
+ * Example: ("157.842", 3) -> { big: "157.", pips: "84", pipette: "2" }
+ */
+export function splitFxQuote(
+  value: DecimalString | null | undefined,
+  digits = 5,
+): { big: string; pips: string; pipette: string } | null {
+  const formatted = formatPrice(value, digits);
+  if (formatted === '—') return null;
+  if (digits === 5 || digits === 3) {
+    const pipette = formatted.slice(-1);
+    const pips = formatted.slice(-3, -1);
+    const big = formatted.slice(0, -3);
+    return { big, pips, pipette };
+  }
+  if (digits >= 2) {
+    const pips = formatted.slice(-2);
+    const big = formatted.slice(0, -2);
+    return { big, pips, pipette: '' };
+  }
+  return { big: formatted, pips: '', pipette: '' };
+}
+
+/**
+ * Exact signed distance in pips from `refPrice` to `target` using Big.js.
+ */
+export function pipDistance(
+  target: DecimalString | null | undefined,
+  refPrice: DecimalString | null | undefined,
+  pipSize: DecimalString | null | undefined,
+): string {
+  if (!target || !refPrice || !pipSize) return '—';
+  try {
+    const pip = new Big(pipSize);
+    if (pip.eq(0)) return '—';
+    const diff = new Big(target).minus(new Big(refPrice)).div(pip);
+    const fixed = diff.toFixed(1);
+    return diff.gt(0) ? `+${fixed}` : fixed;
+  } catch {
+    return '—';
+  }
+}
+
+/**
+ * Format UTC ISO string as "YYYY-MM-DD HH:MM".
+ */
+export function formatUtcShort(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  return iso.replace('T', ' ').slice(0, 16);
+}
+
+/**
+ * Format UTC ISO string as "HH:MM" (or "HH:MM:SS" when `withSeconds` is true).
+ */
+export function formatUtcTime(iso: string | null | undefined, withSeconds = false): string {
+  if (!iso) return '—';
+  return withSeconds ? iso.slice(11, 19) : iso.slice(11, 16);
+}
