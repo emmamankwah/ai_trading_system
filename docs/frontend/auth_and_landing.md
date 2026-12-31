@@ -24,4 +24,31 @@ This document summarizes the public landing experience and end-to-end authentica
 2. **Least Privilege**: Self-signup always assigns `Role.VIEWER`; operator escalation is impossible through the public API.
 3. **No Secret Persistence**: Passwords, OTP codes, CSRF tokens, and reset tokens are never stored in `localStorage` or `sessionStorage`.
 4. **No Secret Logging**: Audit events record action metadata (`purpose`, `masked_email`, `sessions_revoked`) only — never raw secrets.
-5. **Local Dev OTP Preview**: `dev_otp_preview` is returned solely when `app_env == "local_dev"` and is always `null` in `staging`.
+5. **Local Dev OTP Preview**: `dev_otp_preview` is returned solely when `app_env == "local_dev"` and SMTP is disabled; it is always `null` when Gmail SMTP sends the OTP (`delivery_channel: "email"`) or in `staging`.
+
+## PostgreSQL Persistence & Alembic Setup
+Set `API_DATABASE_URL` in your local `.env` (gitignored):
+```env
+API_DATABASE_URL=postgresql+asyncpg://<user>:<password>@127.0.0.1:5432/<database>
+```
+Apply migrations (creates `auth_users`, `auth_sessions`, `auth_otp_challenges`, and `auth_reset_tokens`):
+```powershell
+.\.venv\Scripts\alembic.exe upgrade head
+```
+When `API_DATABASE_URL` is unset, FastAPI automatically uses the in-memory store for hermetic development and testing.
+
+## Gmail SMTP OTP Delivery Setup
+1. Enable 2-Step Verification on your Google account.
+2. Create a 16-character **App Password** under Google Account → Security → App Passwords.
+3. Add these variables to your local `.env` (never commit `.env`):
+```env
+API_SMTP_ENABLED=true
+API_SMTP_HOST=smtp.gmail.com
+API_SMTP_PORT=587
+API_SMTP_USE_TLS=true
+API_SMTP_USERNAME=yourname@gmail.com
+API_SMTP_PASSWORD=xxxx xxxx xxxx xxxx
+API_SMTP_FROM_EMAIL=yourname@gmail.com
+API_SMTP_FROM_NAME=AI Forex Demo Terminal
+```
+4. Launch both services with `.\scripts\start_local_dashboard.ps1` (loads `.env` safely without echoing secret values).
