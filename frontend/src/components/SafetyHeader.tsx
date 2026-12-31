@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AlertTriangle, HelpCircle, Lock, Pause, ShieldAlert, Square } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertTriangle, HelpCircle, Lock, LogOut, Pause, ShieldAlert, Square } from 'lucide-react';
 import { HealthBadge } from '@/components/StatusBadge';
+import { useLogoutMutation } from '@/hooks/useAuthMutations';
 import { useMarketSession } from '@/hooks/useDashboardData';
 import { useAppStore } from '@/stores/appStore';
 import type { KillSwitchStatus, SessionInfo, SystemHealth } from '@/types/domain';
@@ -21,6 +22,8 @@ export function SafetyHeader({
   onOpenTrip,
   onOpenRearm,
 }: Props) {
+  const navigate = useNavigate();
+  const logoutMutation = useLogoutMutation();
   const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
   const offsetWarning = useAppStore((s) => s.offsetWarning);
   const marketSession = useMarketSession();
@@ -166,9 +169,24 @@ export function SafetyHeader({
       <div className="flex items-center gap-3">
         {renderKillButton()}
         {session ? (
-          <span className="text-xs text-[#9AA7B4]">
-            {session.username} ({session.role})
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#9AA7B4]">
+              {session.username} ({session.role})
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void logoutMutation.mutateAsync().finally(() => {
+                  navigate('/login', { state: { notice: 'You have been signed out.' } });
+                });
+              }}
+              disabled={logoutMutation.isPending}
+              className="inline-flex items-center gap-1 rounded border border-[#2A3444] bg-[#0B0F14] px-2 py-0.5 text-[11px] font-medium text-[#E6EDF3] hover:border-[#58A6FF]/60 disabled:opacity-50"
+            >
+              <LogOut className="h-3 w-3" aria-hidden="true" />
+              Sign out
+            </button>
+          </div>
         ) : (
           <div className="flex items-center gap-2.5 text-xs">
             <Link to="/login" className="text-[#58A6FF] hover:underline">
