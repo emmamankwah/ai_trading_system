@@ -235,3 +235,20 @@ def resend_otp(body: ResendOtpRequest, request: Request) -> ResendOtpResponse:
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
         dev_otp_preview=_preview_otp(request, code),
     )
+
+
+@router.post("/reset-password", response_model=ResetPasswordResponse)
+def reset_password(body: ResetPasswordRequest, request: Request) -> ResetPasswordResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    user = auth_service.complete_password_reset(body.reset_token, body.new_password)
+    request.app.state.audit_log.append(
+        actor_zone="api",
+        actor_id=user.username,
+        event_type="auth.password_reset.completed",
+        entity_type="auth",
+        entity_id=user.user_id,
+        payload={"sessions_revoked": True},
+    )
+    return ResetPasswordResponse(
+        message="Password updated and previous sessions revoked. Please sign in again.",
+    )
