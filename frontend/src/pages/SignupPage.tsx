@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import {
+  AuthAlert,
   AuthShell,
   AuthStepIndicator,
   FormField,
   PasswordInput,
   PasswordStrengthMeter,
 } from '@/components/auth';
+import { signupRequest } from '@/lib/authApi';
+import { extractFieldErrors, signupSchema } from '@/lib/authValidation';
 
 const SIGNUP_STEPS = ['Account Details', 'Verify OTP', 'Demo Console'];
 
@@ -19,6 +22,40 @@ export function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setServerError(null);
+    const parsed = signupSchema.safeParse({
+      full_name: fullName,
+      username,
+      email,
+      password,
+      confirmPassword,
+      accepted_demo_terms: acceptedTerms,
+    });
+    if (!parsed.success) {
+      setFieldErrors(extractFieldErrors(parsed.error));
+      return;
+    }
+    setFieldErrors({});
+    setSubmitting(true);
+    try {
+      await signupRequest({
+        full_name: parsed.data.full_name,
+        username: parsed.data.username,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        accepted_demo_terms: parsed.data.accepted_demo_terms,
+      });
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'Registration failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <AuthShell
@@ -39,7 +76,8 @@ export function SignupPage() {
         </div>
       }
     >
-      <form className="space-y-4" noValidate>
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
+        {serverError && <AuthAlert tone="error" message={serverError} />}
         <FormField id="signup-full-name" label="Full Name" error={fieldErrors.full_name} required>
           <input
             id="signup-full-name"
@@ -138,6 +176,14 @@ export function SignupPage() {
             </p>
           )}
         </div>
+        <button
+          type="submit"
+          disabled={submitting}
+          aria-busy={submitting}
+          className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
+        >
+          {submitting ? 'Creating account...' : 'Create Account & Send OTP'}
+        </button>
       </form>
     </AuthShell>
   );
