@@ -43,6 +43,9 @@ class UserRecord:
     username: str
     role: Role
     password_hash: str
+    email: str | None = None
+    full_name: str | None = None
+    is_verified: bool = True
 
 
 @dataclass
