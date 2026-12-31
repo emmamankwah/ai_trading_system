@@ -190,3 +190,83 @@ class PostgresAuthRepository:
                 .values(password_hash=password_hash, updated_at_utc=now)
             )
             await db.commit()
+
+    async def create_session(self, session: StoredSession) -> None:
+        now = datetime.now(UTC)
+        async with self._session_maker() as db:
+            db.add(
+                AuthSessionORM(
+                    session_id=session.session_id,
+                    user_id=session.user.user_id,
+                    csrf_token=session.csrf_token,
+                    expires_at_utc=session.expires_at_utc,
+                    reauth_valid_until_utc=session.reauth_valid_until_utc,
+                    created_at_utc=now,
+                )
+            )
+            await db.commit()
+
+    async def get_session(self, session_id: str) -> StoredSession | None:
+        now = datetime.now(UTC)
+        async with self._session_maker() as db:
+            stmt = (
+                select(AuthSessionORM, AuthUserORM)
+                .join(AuthUserORM, AuthSessionORM.user_id == AuthUserORM.user_id)
+                .where(AuthSessionORM.session_id == session_id)
+            )
+            pair = (await db.execute(stmt)).first()
+            if pair is None:
+                return None
+            sess_row, user_row = pair
+            if now >= sess_row.expires_at_utc:
+                await db.execute(
+                    delete(AuthSessionORM).where(AuthSessionORM.session_id == session_id)
+                )
+                await db.commit()
+                return None
+            return StoredSession(
+                session_id=sess_row.session_id,
+                user=_to_stored_user(user_row),
+                csrf_token=sess_row.csrf_token,
+                expires_at_utc=sess_row.expires_at_utc,
+                reauth_valid_until_utc=sess_row.reauth_valid_until_utc,
+            )
+
+    async def revoke_session(self, session_id: str) -> None:
+        async with self._session_maker() as db:
+            await db.execute(delete(AuthSessionORM).where(AuthSessionORM.session_id == session_id))
+            await db.commit()
+
+    async def revoke_user_sessions(self, username: str) -> int:
+        async with self._session_maker() as db:
+            user_id = await db.scalar(
+                select(AuthUserORM.user_id).where(AuthUserORM.username == username)
+            )
+            if user_id is None:
+                return 0
+            result = await db.execute(
+                delete(AuthSessionORM).where(AuthSessionORM.user_id == user_id)
+            )
+            await db.commit()
+            return int(result.rowcount or 0)  # type: ignore[attr-defined]
+
+    async def set_stepup_reauth(self, session_id: str, valid_until_utc: datetime) -> None:
+        async with self._session_maker() as db:
+            await db.execute(
+                update(AuthSessionORM)
+                .where(AuthSessionORM.session_id == session_id)
+                .values(reauth_valid_until_utc=valid_until_utc)
+            )
+            await db.commit()
+
+    async def consume_stepup_reauth(self, session_id: str, now_utc: datetime) -> bool:
+        async with self._session_maker() as db:
+            row = await db.scalar(
+                select(AuthSessionORM).where(AuthSessionORM.session_id == session_id)
+            )
+            if row is None:
+                return False
+            valid_until = row.reauth_valid_until_utc
+            row.reauth_valid_until_utc = None
+            await db.commit()
+            return valid_until is not None and now_utc <= valid_until
