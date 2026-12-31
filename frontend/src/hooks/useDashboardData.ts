@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, setCsrfToken } from '@/lib/api';
 import type {
   AlertItem,
   AuditEvent,
@@ -26,7 +26,13 @@ import type {
 export function useSessionMe() {
   return useQuery({
     queryKey: ['session', 'me'],
-    queryFn: () => apiFetch<SessionInfo>('/api/v1/auth/me', { producerPhase: 'Phase 6' }),
+    queryFn: async () => {
+      const session = await apiFetch<SessionInfo>('/api/v1/auth/me', { producerPhase: 'Phase 6' });
+      if (session.csrf_token) {
+        setCsrfToken(session.csrf_token);
+      }
+      return session;
+    },
     staleTime: 60_000,
     retry: false,
   });
