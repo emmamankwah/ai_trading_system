@@ -138,6 +138,24 @@ class ResendOtpResponse(BaseModel):
     dev_otp_preview: str | None = None
 
 
+class ResetPasswordRequest(BaseModel):
+    """Password reset completion payload using single-use reset token."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reset_token: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+
+
+class ResetPasswordResponse(BaseModel):
+    """Password reset confirmation payload."""
+
+    model_config = ConfigDict(frozen=True)
+
+    status: Literal["password_reset"] = "password_reset"
+    message: str
+
+
 class WsTicketRequest(BaseModel):
     """Channel-scoped single-use WebSocket ticket request."""
 
