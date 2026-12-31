@@ -11,7 +11,10 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from sqlalchemy.ext.asyncio import AsyncEngine
+
 from app.api.auth import AuthService, UserRecord, hash_password
+from app.api.mailer import OtpMailer, create_otp_mailer
 from app.api.routes_auth import router as auth_router
 from app.api.routes_market import router as market_router
 from app.api.routes_safety import router as safety_router
@@ -22,6 +25,8 @@ from app.api.ws import router as ws_router
 from app.core.config import ApiControlSettings
 from app.core.event_bus import AsyncIOEventBus
 from app.db.audit import InMemoryAuditLog
+from app.db.auth_repo import PostgresAuthRepository
+from app.db.base import create_engine_and_session
 from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import KillSwitchState, Role
 from app.execution.paper_sim import PaperSimulatorAdapter
@@ -40,6 +45,7 @@ def create_app(
     auth_service: AuthService | None = None,
     kill_switch: KillSwitchController | None = None,
     audit_log: InMemoryAuditLog | None = None,
+    otp_mailer: OtpMailer | None = None,
 ) -> FastAPI:
     """Create the Mission 001 FastAPI control-plane application."""
     cfg = settings or ApiControlSettings()
@@ -49,9 +55,19 @@ def create_app(
         audit_log=audit,
         initial_state=KillSwitchState.LOCKED_OUT,
     )
-    auth = auth_service or AuthService()
+    db_engine: AsyncEngine | None = None
+    if auth_service is not None:
+        auth = auth_service
+    elif cfg.database_url is not None:
+        db_engine, session_maker = create_engine_and_session(cfg.database_url.get_secret_value())
+        auth = AuthService(repo=PostgresAuthRepository(session_maker))
+    else:
+        auth = AuthService()
+
+    mailer = otp_mailer or create_otp_mailer(cfg)
+    seed_users: list[UserRecord] = []
     if cfg.operator_password_hash is not None:
-        auth.register_user(
+        seed_users.append(
             UserRecord(
                 user_id="usr_operator",
                 username=cfg.operator_username,
@@ -60,7 +76,7 @@ def create_app(
             )
         )
     if cfg.viewer_password_hash is not None:
-        auth.register_user(
+        seed_users.append(
             UserRecord(
                 user_id="usr_viewer",
                 username=cfg.viewer_username,
@@ -68,6 +84,9 @@ def create_app(
                 password_hash=cfg.viewer_password_hash.get_secret_value(),
             )
         )
+    if db_engine is None:
+        for seed_user in seed_users:
+            auth.register_user(seed_user)
 
     docs_url = "/docs" if cfg.app_env == "local_dev" else None
     redoc_url = "/redoc" if cfg.app_env == "local_dev" else None
@@ -102,6 +121,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if db_engine is not None:
+            for seed_user in seed_users:
+                await auth.aregister_user(seed_user)
         tasks: list[asyncio.Task[None]] = []
         if feed_worker is not None:
             tasks.append(asyncio.create_task(feed_worker.run(), name="mt5-market-feed"))
@@ -120,6 +142,8 @@ def create_app(
                     await task
                 except asyncio.CancelledError:
                     pass
+            if db_engine is not None:
+                await db_engine.dispose()
 
     app = FastAPI(
         title="AI Forex Control Plane (DEMO ONLY)",
@@ -132,6 +156,7 @@ def create_app(
     app.state.audit_log = audit
     app.state.kill_switch = ks
     app.state.auth_service = auth
+    app.state.otp_mailer = mailer
     app.state.ws_hub = ws_hub
     app.state.event_bus = AsyncIOEventBus()
     app.state.market_store = market_store
