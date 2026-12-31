@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
-import { loginRequest } from '@/lib/authApi';
+import { useLoginMutation } from '@/hooks/useAuthMutations';
 import {
   parseLoginRouteState,
   readRememberedUsername,
@@ -13,6 +13,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const routeState = parseLoginRouteState(location.state);
+  const loginMutation = useLoginMutation();
   const [username, setUsername] = useState(() => readRememberedUsername());
   const [rememberUsername, setRememberUsername] = useState(() => Boolean(readRememberedUsername()));
   const [password, setPassword] = useState('');
@@ -34,7 +35,7 @@ export function LoginPage() {
     setPassword('');
     try {
       saveRememberedUsername(rememberUsername ? parsed.data.username : null);
-      await loginRequest({ username: parsed.data.username, password: pwd });
+      await loginMutation.mutateAsync({ username: parsed.data.username, password: pwd });
       navigate('/overview');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
