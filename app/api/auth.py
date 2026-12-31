@@ -593,6 +593,123 @@ class AuthService:
         self.revoke_user_sessions(user.username)
         return user
 
+    async def ainitiate_signup(
+        self,
+        *,
+        username: str,
+        email: str,
+        full_name: str,
+        password: str,
+        accepted_demo_terms: bool,
+    ) -> tuple[OtpChallengeRecord, str, UserRecord, str]:
+        if self._repo is None:
+            challenge, code, user = self.initiate_signup(
+                username=username,
+                email=email,
+                full_name=full_name,
+                password=password,
+                accepted_demo_terms=accepted_demo_terms,
+            )
+            return challenge, code, user, email.strip().lower()
+        if not accepted_demo_terms:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You must accept demo-only trading terms to register",
+            )
+        norm_username = username.strip()
+        norm_email = email.strip().lower()
+        if not _EMAIL_RE.match(norm_email):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Please provide a valid email address",
+            )
+        pwd_errors = validate_password_strength(password)
+        if pwd_errors:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="; ".join(pwd_errors),
+            )
+        if await self._repo.get_user_by_username(norm_username) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username is already registered",
+            )
+        if await self._repo.get_user_by_email(norm_email) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Email address is already registered",
+            )
+        user = UserRecord(
+            user_id=f"usr_{secrets.token_hex(6)}",
+            username=norm_username,
+            role=Role.VIEWER,
+            password_hash=hash_password(password),
+            email=norm_email,
+            full_name=full_name.strip(),
+            is_verified=False,
+        )
+        await self._repo.create_user(self._user_to_stored(user))
+        now = datetime.now(UTC)
+        code = generate_otp_code()
+        stored_challenge = StoredOtpChallenge(
+            challenge_id=secrets.token_urlsafe(24),
+            purpose="signup",
+            username=user.username,
+            masked_email=mask_email(norm_email),
+            code_hash=hash_otp(code),
+            expires_at_utc=now + timedelta(seconds=OTP_TTL_SECONDS),
+            resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
+            is_decoy=False,
+        )
+        await self._repo.create_otp_challenge(stored_challenge)
+        return self._stored_to_otp(stored_challenge), code, user, norm_email
+
+    async def ainitiate_password_reset(
+        self, identifier: str
+    ) -> tuple[OtpChallengeRecord, str | None, str | None]:
+        if self._repo is None:
+            user = self._find_user_by_identifier(identifier)
+            challenge, code = self.initiate_password_reset(identifier)
+            recipient = user.email if user is not None else None
+            return challenge, code, recipient
+        norm = identifier.strip()
+        stored_user = await self._repo.get_user_by_username(norm)
+        if stored_user is None and "@" in norm:
+            stored_user = await self._repo.get_user_by_email(norm)
+        now = datetime.now(UTC)
+        code = generate_otp_code()
+        if stored_user is None:
+            masked = mask_email(norm) if "@" in norm else "u***@***.demo"
+            decoy = StoredOtpChallenge(
+                challenge_id=secrets.token_urlsafe(24),
+                purpose="password_reset",
+                username=None,
+                masked_email=masked,
+                code_hash=hash_otp(code),
+                expires_at_utc=now + timedelta(seconds=OTP_TTL_SECONDS),
+                resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
+                is_decoy=True,
+            )
+            await self._repo.create_otp_challenge(decoy)
+            return self._stored_to_otp(decoy), None, None
+        masked = (
+            mask_email(stored_user.email)
+            if stored_user.email
+            else f"{stored_user.username[:1]}***@local.demo"
+        )
+        challenge = StoredOtpChallenge(
+            challenge_id=secrets.token_urlsafe(24),
+            purpose="password_reset",
+            username=stored_user.username,
+            masked_email=masked,
+            code_hash=hash_otp(code),
+            expires_at_utc=now + timedelta(seconds=OTP_TTL_SECONDS),
+            resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
+            is_decoy=False,
+        )
+        await self._repo.create_otp_challenge(challenge)
+        return self._stored_to_otp(challenge), code, stored_user.email
+
 
 def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
