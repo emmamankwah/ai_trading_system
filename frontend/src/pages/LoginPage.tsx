@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
-import { apiFetch, setCsrfToken } from '@/lib/api';
+import { loginRequest } from '@/lib/authApi';
 import { extractFieldErrors, loginSchema } from '@/lib/authValidation';
 
 export function LoginPage() {
@@ -25,12 +25,7 @@ export function LoginPage() {
     const pwd = parsed.data.password;
     setPassword('');
     try {
-      const res = await apiFetch<{ csrf_token?: string }>('/api/v1/auth/login', {
-        method: 'POST',
-        body: { username, password: pwd },
-        producerPhase: 'Phase 6',
-      });
-      if (res.csrf_token) setCsrfToken(res.csrf_token);
+      await loginRequest({ username: parsed.data.username, password: pwd });
       navigate('/overview');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed');
