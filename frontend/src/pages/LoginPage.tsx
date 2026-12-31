@@ -1,20 +1,28 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AuthAlert, AuthShell, FormField } from '@/components/auth';
+import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
 import { apiFetch, setCsrfToken } from '@/lib/api';
+import { extractFieldErrors, loginSchema } from '@/lib/authValidation';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setSubmitting(true);
     setError(null);
-    const pwd = password;
+    const parsed = loginSchema.safeParse({ username, password });
+    if (!parsed.success) {
+      setFieldErrors(extractFieldErrors(parsed.error));
+      return;
+    }
+    setFieldErrors({});
+    setSubmitting(true);
+    const pwd = parsed.data.password;
     setPassword('');
     try {
       const res = await apiFetch<{ csrf_token?: string }>('/api/v1/auth/login', {
@@ -51,15 +59,16 @@ export function LoginPage() {
           />
         </FormField>
 
-        <FormField id="login-password" label="Password" required>
-          <input
+        <FormField id="login-password" label="Password" error={fieldErrors.password} required>
+          <PasswordInput
             id="login-password"
-            type="password"
-            required
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={setPassword}
             autoComplete="current-password"
-            className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] hover:border-[#3B495F] focus:border-[#58A6FF]"
+            placeholder="Enter your password"
+            invalid={Boolean(fieldErrors.password)}
+            describedBy={fieldErrors.password ? 'login-password-error' : undefined}
+            required
           />
         </FormField>
 
