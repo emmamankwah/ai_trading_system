@@ -270,3 +270,92 @@ class PostgresAuthRepository:
             row.reauth_valid_until_utc = None
             await db.commit()
             return valid_until is not None and now_utc <= valid_until
+
+    async def create_otp_challenge(self, challenge: StoredOtpChallenge) -> None:
+        now = datetime.now(UTC)
+        async with self._session_maker() as db:
+            db.add(
+                AuthOtpChallengeORM(
+                    challenge_id=challenge.challenge_id,
+                    purpose=challenge.purpose,
+                    username=challenge.username,
+                    masked_email=challenge.masked_email,
+                    code_hash=challenge.code_hash,
+                    expires_at_utc=challenge.expires_at_utc,
+                    resend_available_at_utc=challenge.resend_available_at_utc,
+                    attempts=challenge.attempts,
+                    max_attempts=challenge.max_attempts,
+                    consumed=challenge.consumed,
+                    is_decoy=challenge.is_decoy,
+                    created_at_utc=now,
+                )
+            )
+            await db.commit()
+
+    async def get_otp_challenge(self, challenge_id: str) -> StoredOtpChallenge | None:
+        async with self._session_maker() as db:
+            row = await db.scalar(
+                select(AuthOtpChallengeORM).where(
+                    AuthOtpChallengeORM.challenge_id == challenge_id
+                )
+            )
+            if row is None:
+                return None
+            purpose: OtpPurpose = "signup" if row.purpose == "signup" else "password_reset"
+            return StoredOtpChallenge(
+                challenge_id=row.challenge_id,
+                purpose=purpose,
+                username=row.username,
+                masked_email=row.masked_email,
+                code_hash=row.code_hash,
+                expires_at_utc=row.expires_at_utc,
+                resend_available_at_utc=row.resend_available_at_utc,
+                attempts=row.attempts,
+                max_attempts=row.max_attempts,
+                consumed=row.consumed,
+                is_decoy=row.is_decoy,
+            )
+
+    async def increment_otp_attempts(self, challenge_id: str) -> int:
+        async with self._session_maker() as db:
+            row = await db.scalar(
+                select(AuthOtpChallengeORM).where(
+                    AuthOtpChallengeORM.challenge_id == challenge_id
+                )
+            )
+            if row is None:
+                return 0
+            row.attempts += 1
+            count = row.attempts
+            await db.commit()
+            return count
+
+    async def consume_otp_challenge(self, challenge_id: str) -> None:
+        async with self._session_maker() as db:
+            await db.execute(
+                update(AuthOtpChallengeORM)
+                .where(AuthOtpChallengeORM.challenge_id == challenge_id)
+                .values(consumed=True)
+            )
+            await db.commit()
+
+    async def rotate_otp_challenge(
+        self,
+        challenge_id: str,
+        *,
+        code_hash: str,
+        expires_at_utc: datetime,
+        resend_available_at_utc: datetime,
+    ) -> None:
+        async with self._session_maker() as db:
+            await db.execute(
+                update(AuthOtpChallengeORM)
+                .where(AuthOtpChallengeORM.challenge_id == challenge_id)
+                .values(
+                    code_hash=code_hash,
+                    attempts=0,
+                    expires_at_utc=expires_at_utc,
+                    resend_available_at_utc=resend_available_at_utc,
+                )
+            )
+            await db.commit()
