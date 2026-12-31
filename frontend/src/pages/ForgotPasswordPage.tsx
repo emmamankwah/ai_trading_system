@@ -51,6 +51,7 @@ export function ForgotPasswordPage() {
         maskedEmail: res.masked_email,
         expiresInSeconds: res.expires_in_seconds,
         resendCooldownSeconds: res.resend_cooldown_seconds,
+        deliveryChannel: res.delivery_channel,
         devOtpPreview: res.dev_otp_preview,
       };
       navigate('/verify-otp', { state });
