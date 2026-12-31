@@ -135,13 +135,40 @@ class WsTicketRecord:
     expires_at_utc: datetime
 
 
+OtpPurpose = Literal["signup", "password_reset"]
+
+
+@dataclass
+class OtpChallengeRecord:
+    challenge_id: str
+    purpose: OtpPurpose
+    username: str | None
+    masked_email: str
+    code_hash: str
+    expires_at_utc: datetime
+    resend_available_at_utc: datetime
+    attempts: int = 0
+    max_attempts: int = OTP_MAX_ATTEMPTS
+    consumed: bool = False
+    is_decoy: bool = False
+
+
+@dataclass
+class PasswordResetTokenRecord:
+    token: str
+    username: str
+    expires_at_utc: datetime
+
+
 class AuthService:
-    """Manages cookie sessions, CSRF tokens, single-use step-up grants, and WS tickets."""
+    """Manages cookie sessions, CSRF tokens, OTP challenges, resets, and WS tickets."""
 
     def __init__(self, users: dict[str, UserRecord] | None = None) -> None:
         self._users: dict[str, UserRecord] = users if users is not None else {}
         self._sessions: dict[str, SessionRecord] = {}
         self._ws_tickets: dict[str, WsTicketRecord] = {}
+        self._otp_challenges: dict[str, OtpChallengeRecord] = {}
+        self._reset_tokens: dict[str, PasswordResetTokenRecord] = {}
 
     def register_user(self, user: UserRecord) -> None:
         self._users[user.username] = user
