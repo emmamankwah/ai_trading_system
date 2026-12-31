@@ -339,6 +339,27 @@ class AuthService:
         )
         return challenge, code, user
 
+    def initiate_password_reset(self, identifier: str) -> tuple[OtpChallengeRecord, str | None]:
+        """Start a password reset OTP challenge without leaking account existence."""
+        user = self._find_user_by_identifier(identifier)
+        if user is None:
+            masked = mask_email(identifier) if "@" in identifier else "u***@***.demo"
+            challenge, _ = self._create_otp_challenge(
+                purpose="password_reset",
+                username=None,
+                masked_email=masked,
+                is_decoy=True,
+            )
+            return challenge, None
+        masked = mask_email(user.email) if user.email else f"{user.username[:1]}***@local.demo"
+        challenge, code = self._create_otp_challenge(
+            purpose="password_reset",
+            username=user.username,
+            masked_email=masked,
+            is_decoy=False,
+        )
+        return challenge, code
+
 
 def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
