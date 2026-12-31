@@ -39,6 +39,28 @@ def validate_password_strength(password: str) -> list[str]:
     return errors
 
 
+def mask_email(email: str) -> str:
+    """Mask an email address for safe display without leaking full PII."""
+    normalized = email.strip()
+    if "@" not in normalized:
+        return "***@***.demo"
+    local, domain = normalized.split("@", 1)
+    if len(local) <= 1:
+        masked_local = "*"
+    elif len(local) == 2:
+        masked_local = f"{local[0]}*"
+    else:
+        masked_local = f"{local[0]}{'*' * min(len(local) - 2, 4)}{local[-1]}"
+    domain_parts = domain.split(".")
+    if len(domain_parts) >= 2 and domain_parts[0]:
+        root = domain_parts[0]
+        masked_root = f"{root[0]}***" if len(root) > 1 else "*"
+        masked_domain = ".".join([masked_root, *domain_parts[1:]])
+    else:
+        masked_domain = "***"
+    return f"{masked_local}@{masked_domain}"
+
+
 def hash_password(password: str, salt: bytes | None = None) -> str:
     """Hash a password using stdlib scrypt (zero extra dependencies)."""
     use_salt = salt if salt is not None else secrets.token_bytes(16)
