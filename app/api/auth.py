@@ -173,9 +173,22 @@ class AuthService:
     def register_user(self, user: UserRecord) -> None:
         self._users[user.username] = user
 
+    def _find_user_by_identifier(self, identifier: str) -> UserRecord | None:
+        normalized = identifier.strip()
+        user = self._users.get(normalized)
+        if user is not None:
+            return user
+        lower_id = normalized.lower()
+        for candidate in self._users.values():
+            if candidate.email and candidate.email.lower() == lower_id:
+                return candidate
+        return None
+
     def authenticate(self, username: str, password: str) -> UserRecord | None:
-        user = self._users.get(username)
+        user = self._find_user_by_identifier(username)
         if user is None:
+            return None
+        if not user.is_verified:
             return None
         if not verify_password(password, user.password_hash):
             return None
