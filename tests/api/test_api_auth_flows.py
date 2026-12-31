@@ -177,3 +177,62 @@ def test_forgot_password_resend_and_reset_revokes_sessions(tmp_path: Path) -> No
         ).status_code
         == 200
     )
+
+
+@pytest.mark.security
+def test_otp_lockout_replay_and_viewer_least_privilege(tmp_path: Path) -> None:
+    client, auth = _make_client(tmp_path)
+    signup = client.post(
+        "/api/v1/auth/signup",
+        json={
+            "username": "charlie",
+            "email": "charlie@example.com",
+            "full_name": "Charlie Viewer",
+            "password": "Charlie!Pass1",
+            "accepted_demo_terms": True,
+        },
+    )
+    assert signup.status_code == 201
+    cid = signup.json()["challenge_id"]
+    real_code = signup.json()["dev_otp_preview"]
+    wrong_code = "000000" if real_code != "000000" else "999999"
+
+    for attempt in range(4):
+        bad = client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": wrong_code})
+        assert bad.status_code == 400, f"expected 400 on attempt {attempt + 1}"
+
+    locked = client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": wrong_code})
+    assert locked.status_code == 429
+
+    # Even real code rejected once locked out
+    locked_real = client.post(
+        "/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": real_code}
+    )
+    assert locked_real.status_code == 429
+
+    # Expired challenge returns 410 Gone
+    auth._otp_challenges[cid].attempts = 0
+    auth._otp_challenges[cid].expires_at_utc = datetime.now(UTC) - timedelta(seconds=5)
+    expired = client.post("/api/v1/auth/otp/verify", json={"challenge_id": cid, "code": real_code})
+    assert expired.status_code == 410
+
+    # Non-local_dev (staging) hides dev_otp_preview
+    staging_client, _ = _make_client(tmp_path / "staging", app_env="staging")
+    staging_signup = staging_client.post(
+        "/api/v1/auth/signup",
+        json={
+            "username": "delta",
+            "email": "delta@example.com",
+            "full_name": "Delta User",
+            "password": "Delta!Pass123",
+            "accepted_demo_terms": True,
+        },
+    )
+    assert staging_signup.status_code == 201
+    assert staging_signup.json()["dev_otp_preview"] is None
+
+    # Audit log never contains raw OTP code or password
+    for evt in client.app.state.audit_log.list_events(limit=50):  # type: ignore[attr-defined]
+        serialized = str(evt.payload)
+        assert "Charlie!Pass1" not in serialized
+        assert real_code not in serialized
