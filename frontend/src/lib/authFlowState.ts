@@ -45,6 +45,10 @@ export function parseOtpRouteState(state: unknown): OtpRouteState | null {
       typeof candidate.resendCooldownSeconds === 'number' && candidate.resendCooldownSeconds >= 0
         ? candidate.resendCooldownSeconds
         : 30,
+    deliveryChannel:
+      candidate.deliveryChannel === 'email' || candidate.deliveryChannel === 'local_dev_preview'
+        ? candidate.deliveryChannel
+        : undefined,
     devOtpPreview: typeof candidate.devOtpPreview === 'string' ? candidate.devOtpPreview : null,
   };
 }
