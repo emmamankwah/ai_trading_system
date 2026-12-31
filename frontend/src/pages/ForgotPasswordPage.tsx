@@ -1,15 +1,33 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AuthAlert, AuthShell, AuthStepIndicator, FormField } from '@/components/auth';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AuthAlert,
+  AuthShell,
+  AuthStepIndicator,
+  FormField,
+  PasswordInput,
+  PasswordStrengthMeter,
+} from '@/components/auth';
 import { forgotPasswordRequest } from '@/lib/authApi';
-import { extractFieldErrors, forgotPasswordSchema } from '@/lib/authValidation';
+import { parseResetRouteState } from '@/lib/authFlowState';
+import {
+  extractFieldErrors,
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from '@/lib/authValidation';
 import type { OtpRouteState } from '@/types/auth';
 
 const RECOVERY_STEPS = ['Identify', 'Verify OTP', 'New Password'];
 
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const resetRoute = parseResetRouteState(location.state);
+  const isResetStep = Boolean(resetRoute?.resetToken);
+
   const [identifier, setIdentifier] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -42,11 +60,29 @@ export function ForgotPasswordPage() {
     }
   }
 
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const parsed = resetPasswordSchema.safeParse({
+      new_password: newPassword,
+      confirmPassword,
+    });
+    if (!parsed.success) {
+      setFieldErrors(extractFieldErrors(parsed.error));
+      return;
+    }
+    setFieldErrors({});
+  }
+
   return (
     <AuthShell
-      title="Reset Your Password"
-      subtitle="Enter your username or email to receive a 6-digit recovery code."
-      stepIndicator={<AuthStepIndicator steps={RECOVERY_STEPS} currentStep={0} />}
+      title={isResetStep ? 'Set a New Password' : 'Reset Your Password'}
+      subtitle={
+        isResetStep
+          ? 'Your OTP is verified. Choose a strong password to revoke previous sessions and regain access.'
+          : 'Enter your username or email to receive a 6-digit recovery code.'
+      }
+      stepIndicator={<AuthStepIndicator steps={RECOVERY_STEPS} currentStep={isResetStep ? 2 : 0} />}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link to="/login" className="font-semibold text-[#58A6FF] hover:underline">
@@ -58,7 +94,57 @@ export function ForgotPasswordPage() {
         </div>
       }
     >
-      <form onSubmit={(e) => void handleRequestCode(e)} className="space-y-4" noValidate>
+      {isResetStep ? (
+        <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-4" noValidate>
+          {error && <AuthAlert tone="error" message={error} />}
+
+          <FormField
+            id="reset-new-password"
+            label="New Password"
+            error={fieldErrors.new_password}
+            required
+          >
+            <PasswordInput
+              id="reset-new-password"
+              value={newPassword}
+              onChange={setNewPassword}
+              autoComplete="new-password"
+              placeholder="Create a strong new password"
+              invalid={Boolean(fieldErrors.new_password)}
+              required
+            />
+          </FormField>
+
+          <PasswordStrengthMeter password={newPassword} />
+
+          <FormField
+            id="reset-confirm-password"
+            label="Confirm New Password"
+            error={fieldErrors.confirmPassword}
+            required
+          >
+            <PasswordInput
+              id="reset-confirm-password"
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              autoComplete="new-password"
+              placeholder="Re-enter your new password"
+              invalid={Boolean(fieldErrors.confirmPassword)}
+              required
+            />
+          </FormField>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            aria-busy={submitting}
+            className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
+          >
+            {submitting ? 'Updating password...' : 'Update Password & Revoke Sessions'}
+          </button>
+        </form>
+      ) : (
+        <form onSubmit={(e) => void handleRequestCode(e)} className="space-y-4" noValidate>
         {error && <AuthAlert tone="error" message={error} />}
 
         <FormField
@@ -88,7 +174,8 @@ export function ForgotPasswordPage() {
         >
           {submitting ? 'Sending code...' : 'Send 6-Digit Recovery Code'}
         </button>
-      </form>
+        </form>
+      )}
     </AuthShell>
   );
 }
