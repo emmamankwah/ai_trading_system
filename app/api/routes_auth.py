@@ -214,3 +214,24 @@ def verify_otp(body: VerifyOtpRequest, request: Request, response: Response) -> 
         message="Verification code accepted. You may now set a new password.",
         reset_token=reset_token,
     )
+
+
+@router.post("/otp/resend", response_model=ResendOtpResponse)
+def resend_otp(body: ResendOtpRequest, request: Request) -> ResendOtpResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    challenge, code = auth_service.resend_otp(body.challenge_id)
+    request.app.state.audit_log.append(
+        actor_zone="api",
+        actor_id="anonymous",
+        event_type="auth.otp.resent",
+        entity_type="auth",
+        entity_id=challenge.challenge_id,
+        payload={"purpose": challenge.purpose, "masked_email": challenge.masked_email},
+    )
+    return ResendOtpResponse(
+        challenge_id=challenge.challenge_id,
+        masked_email=challenge.masked_email,
+        expires_in_seconds=OTP_TTL_SECONDS,
+        resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
+        dev_otp_preview=_preview_otp(request, code),
+    )
