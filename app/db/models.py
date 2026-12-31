@@ -460,3 +460,23 @@ class AuthUserORM(Base):
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     updated_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AuthSessionORM(Base):
+    """Persisted HttpOnly session with CSRF token and single-use step-up window."""
+
+    __tablename__ = "auth_sessions"
+
+    session_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("auth_users.user_id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    csrf_token: Mapped[str] = mapped_column(String(128), nullable=False)
+    expires_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reauth_valid_until_utc: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
