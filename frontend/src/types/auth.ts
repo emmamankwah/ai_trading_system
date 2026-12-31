@@ -1,6 +1,7 @@
 import type { SessionInfo } from '@/types/domain';
 
 export type OtpPurpose = 'signup' | 'password_reset';
+export type OtpDeliveryChannel = 'email' | 'local_dev_preview';
 
 export interface LoginPayload {
   username: string;
@@ -25,6 +26,7 @@ export interface SignupChallengeResponse {
   masked_email: string;
   expires_in_seconds: number;
   resend_cooldown_seconds: number;
+  delivery_channel?: OtpDeliveryChannel;
   dev_otp_preview: string | null;
 }
 
@@ -38,6 +40,7 @@ export interface ForgotPasswordResponse {
   masked_email: string;
   expires_in_seconds: number;
   resend_cooldown_seconds: number;
+  delivery_channel?: OtpDeliveryChannel;
   dev_otp_preview: string | null;
 }
 
@@ -63,6 +66,7 @@ export interface ResendOtpResponse {
   masked_email: string;
   expires_in_seconds: number;
   resend_cooldown_seconds: number;
+  delivery_channel?: OtpDeliveryChannel;
   dev_otp_preview: string | null;
 }
 
@@ -82,6 +86,7 @@ export interface OtpRouteState {
   maskedEmail: string;
   expiresInSeconds: number;
   resendCooldownSeconds: number;
+  deliveryChannel?: OtpDeliveryChannel;
   devOtpPreview?: string | null;
 }
 
