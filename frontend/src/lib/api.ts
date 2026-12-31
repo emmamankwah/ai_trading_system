@@ -36,6 +36,45 @@ export class HttpApiError extends Error {
   }
 }
 
+export interface ParsedApiError {
+  hasStructuredBody: boolean;
+  code: string;
+  message: string;
+  requestId: string;
+}
+
+export async function parseApiErrorPayload(res: Response): Promise<ParsedApiError> {
+  let hasStructuredBody = false;
+  let code = `HTTP_${res.status}`;
+  let message = res.statusText || 'Request failed';
+  let requestId = 'none';
+
+  try {
+    const errJson = (await res.json()) as {
+      code?: unknown;
+      message?: unknown;
+      request_id?: unknown;
+    };
+    if (errJson && typeof errJson === 'object') {
+      if (typeof errJson.code === 'string' && errJson.code) {
+        code = errJson.code;
+        hasStructuredBody = true;
+      }
+      if (typeof errJson.message === 'string' && errJson.message.trim()) {
+        message = errJson.message;
+        hasStructuredBody = true;
+      }
+      if (typeof errJson.request_id === 'string' && errJson.request_id) {
+        requestId = errJson.request_id;
+      }
+    }
+  } catch {
+    // Non-JSON or empty error body
+  }
+
+  return { hasStructuredBody, code, message, requestId };
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
@@ -84,22 +123,8 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
   }
 
   if (!res.ok) {
-    let code = `HTTP_${res.status}`;
-    let message = res.statusText || 'Request failed';
-    let requestId = 'none';
-    try {
-      const errJson = (await res.json()) as {
-        code?: string;
-        message?: string;
-        request_id?: string;
-      };
-      if (errJson.code) code = errJson.code;
-      if (errJson.message) message = errJson.message;
-      if (errJson.request_id) requestId = errJson.request_id;
-    } catch {
-      // Non-JSON error body
-    }
-    throw new HttpApiError(res.status, code, message, requestId);
+    const parsed = await parseApiErrorPayload(res);
+    throw new HttpApiError(res.status, parsed.code, parsed.message, parsed.requestId);
   }
 
   return (await res.json()) as T;
