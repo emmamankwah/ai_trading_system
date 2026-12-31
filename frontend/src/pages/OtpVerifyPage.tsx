@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Clock } from 'lucide-react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, AuthStepIndicator, OtpInput } from '@/components/auth';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { verifyOtpRequest } from '@/lib/authApi';
@@ -9,6 +9,7 @@ import { otpCodeSchema } from '@/lib/authValidation';
 
 export function OtpVerifyPage() {
   const location = useLocation();
+  const navigate = useNavigate();
   const routeState = parseOtpRouteState(location.state);
   const purpose = routeState?.purpose ?? 'signup';
   const [code, setCode] = useState('');
@@ -36,10 +37,19 @@ export function OtpVerifyPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await verifyOtpRequest({
+      const res = await verifyOtpRequest({
         challenge_id: routeState.challengeId,
         code: parsed.data.code,
       });
+      if (res.purpose === 'signup') {
+        navigate('/overview');
+        return;
+      }
+      if (res.reset_token) {
+        navigate('/forgot-password', {
+          state: { mode: 'reset', resetToken: res.reset_token },
+        });
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Verification failed.');
     } finally {
