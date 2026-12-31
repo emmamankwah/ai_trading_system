@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.enums import ExecutionMode
@@ -96,3 +96,15 @@ class ApiControlSettings(BaseSettings):
         if not value.startswith("https://"):
             raise ValueError("API_CALENDAR_FEED_URL must use https://")
         return value
+
+    @model_validator(mode="after")
+    def validate_smtp_settings(self) -> ApiControlSettings:
+        if not self.smtp_enabled:
+            return self
+        if not self.smtp_host.strip():
+            raise ValueError("API_SMTP_HOST must be non-empty when API_SMTP_ENABLED=true")
+        if not self.smtp_username or not self.smtp_username.strip():
+            raise ValueError("API_SMTP_USERNAME is required when API_SMTP_ENABLED=true")
+        if self.smtp_password is None or not self.smtp_password.get_secret_value().strip():
+            raise ValueError("API_SMTP_PASSWORD is required when API_SMTP_ENABLED=true")
+        return self
