@@ -3,7 +3,7 @@ import { Clock } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, AuthStepIndicator, OtpInput } from '@/components/auth';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
-import { verifyOtpRequest } from '@/lib/authApi';
+import { resendOtpRequest, verifyOtpRequest } from '@/lib/authApi';
 import { parseOtpRouteState } from '@/lib/authFlowState';
 import { otpCodeSchema } from '@/lib/authValidation';
 
@@ -15,6 +15,9 @@ export function OtpVerifyPage() {
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [devCode, setDevCode] = useState<string | null>(routeState?.devOtpPreview ?? null);
   const timer = useOtpTimer(
     routeState?.expiresInSeconds ?? 600,
     routeState?.resendCooldownSeconds ?? 30,
@@ -57,6 +60,24 @@ export function OtpVerifyPage() {
     }
   }
 
+  async function handleResend() {
+    if (!routeState?.challengeId || !timer.canResend) return;
+    setError(null);
+    setInfoMessage(null);
+    setResending(true);
+    try {
+      const res = await resendOtpRequest({ challenge_id: routeState.challengeId });
+      timer.resetTimers(res.expires_in_seconds, res.resend_cooldown_seconds);
+      setDevCode(res.dev_otp_preview);
+      setCode('');
+      setInfoMessage('A fresh 6-digit verification code has been issued.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to resend code right now.');
+    } finally {
+      setResending(false);
+    }
+  }
+
   return (
     <AuthShell
       title="Enter Verification Code"
@@ -88,6 +109,7 @@ export function OtpVerifyPage() {
         className="space-y-5"
         noValidate
       >
+        {infoMessage && <AuthAlert tone="success" message={infoMessage} />}
         {error && <AuthAlert tone="error" message={error} />}
 
         <div className="space-y-2">
@@ -109,6 +131,22 @@ export function OtpVerifyPage() {
         >
           {submitting ? 'Verifying...' : 'Verify Code'}
         </button>
+
+        <div className="flex items-center justify-between border-t border-[#2A3444] pt-4 text-xs">
+          <span className="text-[#7D8A99]">Did not receive a code?</span>
+          <button
+            type="button"
+            disabled={!timer.canResend || resending}
+            onClick={() => void handleResend()}
+            className="font-semibold text-[#58A6FF] hover:underline disabled:text-[#7D8A99] disabled:no-underline"
+          >
+            {resending
+              ? 'Resending...'
+              : timer.canResend
+                ? 'Resend OTP'
+                : `Resend in ${timer.cooldownIn}s`}
+          </button>
+        </div>
       </form>
     </AuthShell>
   );
