@@ -64,7 +64,11 @@ export function SignupPage() {
       };
       navigate('/verify-otp', { state });
     } catch (err) {
-      setServerError(err instanceof Error ? err.message : 'Registration failed');
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to create your demo account. Please check your details and try again.',
+      );
     } finally {
       setSubmitting(false);
     }
@@ -189,6 +193,15 @@ export function SignupPage() {
             </p>
           )}
         </div>
+        {serverError?.toLowerCase().includes('already') && (
+          <p className="text-[11px] text-[#9AA7B4]">
+            Already own this account?{' '}
+            <Link to="/forgot-password" className="text-[#58A6FF] hover:underline">
+              Recover password
+            </Link>
+          </p>
+        )}
+
         <button
           type="submit"
           disabled={submitting}
