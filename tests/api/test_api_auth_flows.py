@@ -107,3 +107,73 @@ def test_signup_and_otp_verification_provisions_viewer_session(tmp_path: Path) -
     assert body["session"]["role"] == "viewer"
     assert body["session"]["username"] == "bob_demo"
     assert client.get("/api/v1/auth/me").status_code == 200
+
+
+@pytest.mark.unit
+def test_forgot_password_resend_and_reset_revokes_sessions(tmp_path: Path) -> None:
+    client, auth = _make_client(tmp_path)
+
+    # Establish active session for alice
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"username": "alice", "password": "AlicePass!23"},
+    )
+    assert login.status_code == 200
+
+    # Unknown account still returns 200 anti-enumeration response without dev preview
+    decoy = client.post("/api/v1/auth/forgot-password", json={"identifier": "ghost@example.com"})
+    assert decoy.status_code == 200
+    assert decoy.json()["dev_otp_preview"] is None
+
+    forgot = client.post("/api/v1/auth/forgot-password", json={"identifier": "alice@example.com"})
+    assert forgot.status_code == 200
+    challenge_id = forgot.json()["challenge_id"]
+    otp_1 = forgot.json()["dev_otp_preview"]
+    assert otp_1 is not None
+
+    # Immediate resend blocked by cooldown
+    assert (
+        client.post("/api/v1/auth/otp/resend", json={"challenge_id": challenge_id}).status_code
+        == 429
+    )
+
+    # Fast-forward cooldown and resend
+    auth._otp_challenges[challenge_id].resend_available_at_utc = datetime.now(UTC) - timedelta(
+        seconds=1
+    )
+    resent = client.post("/api/v1/auth/otp/resend", json={"challenge_id": challenge_id})
+    assert resent.status_code == 200
+    otp_2 = resent.json()["dev_otp_preview"]
+    assert otp_2 is not None
+
+    verify = client.post(
+        "/api/v1/auth/otp/verify", json={"challenge_id": challenge_id, "code": otp_2}
+    )
+    assert verify.status_code == 200
+    reset_token = verify.json()["reset_token"]
+    assert reset_token is not None
+
+    reset = client.post(
+        "/api/v1/auth/reset-password",
+        json={"reset_token": reset_token, "new_password": "NewAlice!Pass99"},
+    )
+    assert reset.status_code == 200
+
+    # Previous session is revoked
+    assert client.get("/api/v1/auth/me").status_code == 401
+    # Replay of reset token fails
+    assert (
+        client.post(
+            "/api/v1/auth/reset-password",
+            json={"reset_token": reset_token, "new_password": "Another!Pass99"},
+        ).status_code
+        == 400
+    )
+    # New password works
+    assert (
+        client.post(
+            "/api/v1/auth/login",
+            json={"username": "alice", "password": "NewAlice!Pass99"},
+        ).status_code
+        == 200
+    )
