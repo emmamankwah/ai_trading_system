@@ -73,6 +73,7 @@ class SignupResponse(BaseModel):
     masked_email: str
     expires_in_seconds: int
     resend_cooldown_seconds: int
+    delivery_channel: Literal["email", "local_dev_preview"] = "local_dev_preview"
     dev_otp_preview: str | None = None
 
 
@@ -94,6 +95,7 @@ class ForgotPasswordResponse(BaseModel):
     masked_email: str
     expires_in_seconds: int
     resend_cooldown_seconds: int
+    delivery_channel: Literal["email", "local_dev_preview"] = "local_dev_preview"
     dev_otp_preview: str | None = None
 
 
@@ -135,6 +137,7 @@ class ResendOtpResponse(BaseModel):
     masked_email: str
     expires_in_seconds: int
     resend_cooldown_seconds: int
+    delivery_channel: Literal["email", "local_dev_preview"] = "local_dev_preview"
     dev_otp_preview: str | None = None
 
 
