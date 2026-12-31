@@ -153,3 +153,25 @@ def signup(body: SignupRequest, request: Request) -> SignupResponse:
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
         dev_otp_preview=_preview_otp(request, code),
     )
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(body: ForgotPasswordRequest, request: Request) -> ForgotPasswordResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    challenge, code = auth_service.initiate_password_reset(body.identifier)
+    request.app.state.audit_log.append(
+        actor_zone="api",
+        actor_id="anonymous",
+        event_type="auth.password_reset.requested",
+        entity_type="auth",
+        entity_id=challenge.challenge_id,
+        payload={"masked_email": challenge.masked_email},
+    )
+    return ForgotPasswordResponse(
+        message="If an account matches, a 6-digit verification code has been issued.",
+        challenge_id=challenge.challenge_id,
+        masked_email=challenge.masked_email,
+        expires_in_seconds=OTP_TTL_SECONDS,
+        resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
+        dev_otp_preview=_preview_otp(request, code),
+    )
