@@ -480,3 +480,24 @@ class AuthSessionORM(Base):
         DateTime(timezone=True), nullable=True
     )
     created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AuthOtpChallengeORM(Base):
+    """Persisted salted SHA-256 OTP verification challenge."""
+
+    __tablename__ = "auth_otp_challenges"
+
+    challenge_id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(32), nullable=False)
+    username: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    masked_email: Mapped[str] = mapped_column(String(128), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    expires_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    resend_available_at_utc: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_decoy: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
