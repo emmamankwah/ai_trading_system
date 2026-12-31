@@ -54,6 +54,7 @@ export async function parseApiErrorPayload(res: Response): Promise<ParsedApiErro
       code?: unknown;
       message?: unknown;
       request_id?: unknown;
+      detail?: unknown;
     };
     if (errJson && typeof errJson === 'object') {
       if (typeof errJson.code === 'string' && errJson.code) {
@@ -63,6 +64,27 @@ export async function parseApiErrorPayload(res: Response): Promise<ParsedApiErro
       if (typeof errJson.message === 'string' && errJson.message.trim()) {
         message = errJson.message;
         hasStructuredBody = true;
+      } else if (typeof errJson.detail === 'string' && errJson.detail.trim()) {
+        message = errJson.detail;
+        hasStructuredBody = true;
+      } else if (Array.isArray(errJson.detail) && errJson.detail.length > 0) {
+        const formatted = errJson.detail
+          .map((item) => {
+            if (!item || typeof item !== 'object') return null;
+            const entry = item as { loc?: unknown; msg?: unknown };
+            if (typeof entry.msg !== 'string' || !entry.msg.trim()) return null;
+            const locParts = Array.isArray(entry.loc)
+              ? entry.loc
+                  .filter((seg): seg is string | number => typeof seg === 'string' || typeof seg === 'number')
+                  .filter((seg, idx) => !(idx === 0 && seg === 'body'))
+              : [];
+            return locParts.length > 0 ? `${locParts.join('.')}: ${entry.msg}` : entry.msg;
+          })
+          .filter((line): line is string => Boolean(line));
+        if (formatted.length > 0) {
+          message = formatted.join('; ');
+          hasStructuredBody = true;
+        }
       }
       if (typeof errJson.request_id === 'string' && errJson.request_id) {
         requestId = errJson.request_id;
