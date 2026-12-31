@@ -13,6 +13,22 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Load non-comment KEY=VALUE pairs from local .env without printing secrets
+if (Test-Path '.env') {
+    Get-Content '.env' | ForEach-Object {
+        $line = $_.Trim()
+        if (-not $line -or $line.StartsWith('#')) { return }
+        $idx = $line.IndexOf('=')
+        if ($idx -lt 1) { return }
+        $key = $line.Substring(0, $idx).Trim()
+        $val = $line.Substring($idx + 1).Trim().Trim('"').Trim("'")
+        if (-not [Environment]::GetEnvironmentVariable($key, 'Process')) {
+            [Environment]::SetEnvironmentVariable($key, $val, 'Process')
+        }
+    }
+    Write-Host 'Loaded environment keys from local .env (values hidden).'
+}
+
 # Automatically stop any stale listeners on ports 8000 (FastAPI) and 5173 (Vite)
 foreach ($port in @(8000, 5173)) {
     $conns = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
@@ -57,6 +73,9 @@ $ui = Start-Process -FilePath 'cmd.exe' `
     -PassThru
 
 Write-Host ''
+Write-Host 'Landing page      : http://127.0.0.1:5173/'
+Write-Host 'Sign in / Sign up : http://127.0.0.1:5173/login | /signup'
+Write-Host 'Forgot / OTP      : http://127.0.0.1:5173/forgot-password | /verify-otp'
 Write-Host 'Dashboard live at : http://127.0.0.1:5173/overview'
 Write-Host 'Markets live at   : http://127.0.0.1:5173/markets'
 Write-Host 'API docs live at  : http://127.0.0.1:8000/docs'
