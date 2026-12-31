@@ -61,7 +61,7 @@ async def rearm_kill_switch(
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> KillSwitchStatusDTO:
     auth_service: AuthService = request.app.state.auth_service
-    if not auth_service.consume_stepup_reauth(session):
+    if not await auth_service.aconsume_stepup_reauth(session):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Fresh single-use step-up re-authentication required (/api/v1/auth/reauth)",
