@@ -1,20 +1,28 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { IntelligencePage } from '@/pages/IntelligencePage';
+import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MarketsPage } from '@/pages/MarketsPage';
+import { OtpVerifyPage } from '@/pages/OtpVerifyPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { PositionsPage } from '@/pages/PositionsPage';
 import { RiskPage } from '@/pages/RiskPage';
+import { SignupPage } from '@/pages/SignupPage';
 import { SystemPage } from '@/pages/SystemPage';
 
 export function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/verify-otp" element={<OtpVerifyPage />} />
+      <Route path="/otp" element={<OtpVerifyPage />} />
       <Route element={<Layout />}>
-        <Route path="/" element={<Navigate to="/overview" replace />} />
         <Route path="/overview" element={<OverviewPage />} />
         <Route path="/markets" element={<MarketsPage />} />
         <Route path="/intelligence" element={<IntelligencePage />} />
