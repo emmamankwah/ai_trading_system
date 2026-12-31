@@ -113,7 +113,22 @@ export function ForgotPasswordPage() {
         </div>
       }
     >
-      {isResetStep ? (
+      {resetDone ? (
+        <div className="space-y-4">
+          <AuthAlert
+            tone="success"
+            title="Password reset complete"
+            message="Your password has been updated and all prior sessions were revoked."
+          />
+          <button
+            type="button"
+            onClick={() => navigate('/login', { state: { passwordResetSuccess: true } })}
+            className="w-full rounded-md bg-[#3FB950] px-4 py-2.5 text-sm font-bold text-[#0B0F14] transition-colors hover:bg-[#56D364]"
+          >
+            Continue to Sign In
+          </button>
+        </div>
+      ) : isResetStep ? (
         <form onSubmit={(e) => void handleResetPassword(e)} className="space-y-4" noValidate>
           {error && <AuthAlert tone="error" message={error} />}
 
