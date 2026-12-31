@@ -12,6 +12,7 @@ from typing import Literal
 
 from fastapi import Depends, Header, HTTPException, Request, status
 
+from app.db.auth_repo import AuthRepository, StoredOtpChallenge, StoredSession, StoredUser
 from app.domain.enums import Role
 
 SESSION_COOKIE_NAME = "aifx_access_token"
@@ -163,12 +164,67 @@ class PasswordResetTokenRecord:
 class AuthService:
     """Manages cookie sessions, CSRF tokens, OTP challenges, resets, and WS tickets."""
 
-    def __init__(self, users: dict[str, UserRecord] | None = None) -> None:
+    def __init__(
+        self,
+        users: dict[str, UserRecord] | None = None,
+        repo: AuthRepository | None = None,
+    ) -> None:
+        self._repo = repo
         self._users: dict[str, UserRecord] = users if users is not None else {}
         self._sessions: dict[str, SessionRecord] = {}
         self._ws_tickets: dict[str, WsTicketRecord] = {}
         self._otp_challenges: dict[str, OtpChallengeRecord] = {}
         self._reset_tokens: dict[str, PasswordResetTokenRecord] = {}
+
+    @staticmethod
+    def _user_to_stored(user: UserRecord) -> StoredUser:
+        return StoredUser(
+            user_id=user.user_id,
+            username=user.username,
+            role=user.role,
+            password_hash=user.password_hash,
+            email=user.email,
+            full_name=user.full_name,
+            is_verified=user.is_verified,
+        )
+
+    @staticmethod
+    def _stored_to_user(stored: StoredUser) -> UserRecord:
+        return UserRecord(
+            user_id=stored.user_id,
+            username=stored.username,
+            role=stored.role,
+            password_hash=stored.password_hash,
+            email=stored.email,
+            full_name=stored.full_name,
+            is_verified=stored.is_verified,
+        )
+
+    @staticmethod
+    def _stored_to_session(stored: StoredSession) -> SessionRecord:
+        return SessionRecord(
+            session_id=stored.session_id,
+            user=AuthService._stored_to_user(stored.user),
+            csrf_token=stored.csrf_token,
+            expires_at_utc=stored.expires_at_utc,
+            reauth_valid_until_utc=stored.reauth_valid_until_utc,
+        )
+
+    @staticmethod
+    def _stored_to_otp(stored: StoredOtpChallenge) -> OtpChallengeRecord:
+        return OtpChallengeRecord(
+            challenge_id=stored.challenge_id,
+            purpose=stored.purpose,
+            username=stored.username,
+            masked_email=stored.masked_email,
+            code_hash=stored.code_hash,
+            expires_at_utc=stored.expires_at_utc,
+            resend_available_at_utc=stored.resend_available_at_utc,
+            attempts=stored.attempts,
+            max_attempts=stored.max_attempts,
+            consumed=stored.consumed,
+            is_decoy=stored.is_decoy,
+        )
 
     def register_user(self, user: UserRecord) -> None:
         self._users[user.username] = user
