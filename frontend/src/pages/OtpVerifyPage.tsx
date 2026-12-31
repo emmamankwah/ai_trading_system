@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthAlert, AuthShell, AuthStepIndicator, OtpInput } from '@/components/auth';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
+import { verifyOtpRequest } from '@/lib/authApi';
 import { parseOtpRouteState } from '@/lib/authFlowState';
 import { otpCodeSchema } from '@/lib/authValidation';
 
@@ -21,6 +22,30 @@ export function OtpVerifyPage() {
     purpose === 'signup'
       ? ['Account Details', 'Verify OTP', 'Demo Console']
       : ['Identify', 'Verify OTP', 'New Password'];
+
+  async function handleVerify() {
+    if (!routeState?.challengeId) {
+      setError('No active verification challenge found. Please restart the flow.');
+      return;
+    }
+    const parsed = otpCodeSchema.safeParse({ code });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Enter a valid 6-digit code');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await verifyOtpRequest({
+        challenge_id: routeState.challengeId,
+        code: parsed.data.code,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Verification failed.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <AuthShell
@@ -48,12 +73,7 @@ export function OtpVerifyPage() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const parsed = otpCodeSchema.safeParse({ code });
-          if (!parsed.success) {
-            setError(parsed.error.issues[0]?.message ?? 'Enter a valid 6-digit code');
-            return;
-          }
-          setError(null);
+          void handleVerify();
         }}
         className="space-y-5"
         noValidate
