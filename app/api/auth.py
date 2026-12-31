@@ -710,6 +710,124 @@ class AuthService:
         await self._repo.create_otp_challenge(challenge)
         return self._stored_to_otp(challenge), code, stored_user.email
 
+    async def averify_otp(
+        self, challenge_id: str, code: str
+    ) -> tuple[OtpChallengeRecord, UserRecord | None, str | None]:
+        if self._repo is None:
+            return self.verify_otp(challenge_id, code)
+        challenge = await self._repo.get_otp_challenge(challenge_id)
+        if challenge is None or challenge.consumed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or already used verification challenge",
+            )
+        now = datetime.now(UTC)
+        if now >= challenge.expires_at_utc:
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="Verification code has expired. Please request a new code.",
+            )
+        if challenge.attempts >= challenge.max_attempts:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Maximum verification attempts exceeded. Request a new code.",
+            )
+        if challenge.is_decoy or not verify_otp_hash(code, challenge.code_hash):
+            attempts = await self._repo.increment_otp_attempts(challenge_id)
+            remaining = max(challenge.max_attempts - attempts, 0)
+            if remaining == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Maximum verification attempts exceeded. Request a new code.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid verification code. {remaining} attempts remaining.",
+            )
+        await self._repo.consume_otp_challenge(challenge_id)
+        stored_user = (
+            await self._repo.get_user_by_username(challenge.username)
+            if challenge.username
+            else None
+        )
+        if stored_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Associated account could not be found",
+            )
+        if challenge.purpose == "signup":
+            await self._repo.mark_user_verified(stored_user.username)
+            stored_user.is_verified = True
+            return self._stored_to_otp(challenge), self._stored_to_user(stored_user), None
+        token = secrets.token_urlsafe(32)
+        await self._repo.store_reset_token(
+            raw_token=token,
+            username=stored_user.username,
+            expires_at_utc=now + timedelta(seconds=RESET_TOKEN_TTL_SECONDS),
+        )
+        return self._stored_to_otp(challenge), self._stored_to_user(stored_user), token
+
+    async def aresend_otp(
+        self, challenge_id: str
+    ) -> tuple[OtpChallengeRecord, str | None, str | None]:
+        if self._repo is None:
+            challenge, code = self.resend_otp(challenge_id)
+            user = self._users.get(challenge.username) if challenge.username else None
+            recipient = user.email if user is not None else None
+            return challenge, code, recipient
+        challenge = await self._repo.get_otp_challenge(challenge_id)
+        if challenge is None or challenge.consumed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or already completed verification challenge",
+            )
+        now = datetime.now(UTC)
+        if now < challenge.resend_available_at_utc:
+            wait_sec = max(int((challenge.resend_available_at_utc - now).total_seconds()) + 1, 1)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait_sec}s before requesting another code.",
+            )
+        new_code = generate_otp_code()
+        await self._repo.rotate_otp_challenge(
+            challenge_id,
+            code_hash=hash_otp(new_code),
+            expires_at_utc=now + timedelta(seconds=OTP_TTL_SECONDS),
+            resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
+        )
+        if challenge.is_decoy or not challenge.username:
+            return self._stored_to_otp(challenge), None, None
+        stored_user = await self._repo.get_user_by_username(challenge.username)
+        recipient = stored_user.email if stored_user is not None else None
+        return self._stored_to_otp(challenge), new_code, recipient
+
+    async def acomplete_password_reset(self, reset_token: str, new_password: str) -> UserRecord:
+        if self._repo is None:
+            return self.complete_password_reset(reset_token, new_password)
+        pwd_errors = validate_password_strength(new_password)
+        if pwd_errors:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="; ".join(pwd_errors),
+            )
+        username = await self._repo.consume_reset_token(reset_token, datetime.now(UTC))
+        if username is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired password reset token",
+            )
+        stored_user = await self._repo.get_user_by_username(username)
+        if stored_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Associated account could not be found",
+            )
+        new_hash = hash_password(new_password)
+        await self._repo.update_user_password(username, new_hash)
+        await self._repo.revoke_user_sessions(username)
+        stored_user.password_hash = new_hash
+        return self._stored_to_user(stored_user)
+
 
 def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
