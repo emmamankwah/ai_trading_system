@@ -411,6 +411,28 @@ class AuthService:
         )
         return challenge, user, token
 
+    def resend_otp(self, challenge_id: str) -> tuple[OtpChallengeRecord, str | None]:
+        """Rotate an unconsumed OTP challenge after the resend cooldown elapses."""
+        challenge = self._otp_challenges.get(challenge_id)
+        if challenge is None or challenge.consumed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or already completed verification challenge",
+            )
+        now = datetime.now(UTC)
+        if now < challenge.resend_available_at_utc:
+            wait_sec = max(int((challenge.resend_available_at_utc - now).total_seconds()) + 1, 1)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {wait_sec}s before requesting another code.",
+            )
+        new_code = generate_otp_code()
+        challenge.code_hash = hash_otp(new_code)
+        challenge.attempts = 0
+        challenge.expires_at_utc = now + timedelta(seconds=OTP_TTL_SECONDS)
+        challenge.resend_available_at_utc = now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
+        return challenge, (None if challenge.is_decoy else new_code)
+
 
 def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
