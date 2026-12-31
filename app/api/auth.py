@@ -221,6 +221,13 @@ class AuthService:
         if session_id:
             self._sessions.pop(session_id, None)
 
+    def revoke_user_sessions(self, username: str) -> int:
+        """Revoke all active sessions belonging to a user account."""
+        stale_ids = [sid for sid, rec in self._sessions.items() if rec.user.username == username]
+        for sid in stale_ids:
+            self._sessions.pop(sid, None)
+        return len(stale_ids)
+
     def grant_stepup_reauth(self, session: SessionRecord, password: str) -> datetime:
         """Verify password again and issue a single-use 120s step-up grant."""
         if not verify_password(password, session.user.password_hash):
@@ -432,6 +439,30 @@ class AuthService:
         challenge.expires_at_utc = now + timedelta(seconds=OTP_TTL_SECONDS)
         challenge.resend_available_at_utc = now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS)
         return challenge, (None if challenge.is_decoy else new_code)
+
+    def complete_password_reset(self, reset_token: str, new_password: str) -> UserRecord:
+        """Atomically consume a single-use reset token, update password, and revoke sessions."""
+        pwd_errors = validate_password_strength(new_password)
+        if pwd_errors:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="; ".join(pwd_errors),
+            )
+        rec = self._reset_tokens.pop(reset_token, None)
+        if rec is None or datetime.now(UTC) >= rec.expires_at_utc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired password reset token",
+            )
+        user = self._users.get(rec.username)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Associated account could not be found",
+            )
+        user.password_hash = hash_password(new_password)
+        self.revoke_user_sessions(user.username)
+        return user
 
 
 def get_current_session(request: Request) -> SessionRecord:
