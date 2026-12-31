@@ -50,3 +50,29 @@ def test_orders_table_enforces_unique_risk_decision_fk() -> None:
     col = Base.metadata.tables["orders"].columns["risk_decision_id"]
     assert col.unique is True
     assert col.nullable is False
+
+
+@pytest.mark.unit
+def test_auth_tables_and_alembic_0002_revision_linkage() -> None:
+    expected_auth = {
+        "auth_users",
+        "auth_sessions",
+        "auth_otp_challenges",
+        "auth_reset_tokens",
+    }
+    assert expected_auth.issubset(set(Base.metadata.tables.keys()))
+    reset_cols = set(Base.metadata.tables["auth_reset_tokens"].columns.keys())
+    assert "token_hash" in reset_cols
+    assert "raw_token" not in reset_cols
+    assert "token" not in reset_cols
+
+    import importlib.util
+    from pathlib import Path
+
+    migration_path = Path("alembic/versions/0002_auth_tables.py")
+    spec = importlib.util.spec_from_file_location("m0002", migration_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.revision == "0002_auth_tables"
+    assert mod.down_revision == "0001_initial_schema"
