@@ -131,15 +131,44 @@ def _preview_otp(request: Request, code: str | None) -> str | None:
     return code if settings.app_env == "local_dev" else None
 
 
+async def _dispatch_otp(
+    request: Request,
+    *,
+    code: str | None,
+    recipient_email: str | None,
+    purpose: MailPurpose,
+) -> tuple[Literal["email", "local_dev_preview"], str | None]:
+    mailer: OtpMailer = request.app.state.otp_mailer
+    if mailer.is_smtp_enabled:
+        if code is not None and recipient_email is not None:
+            try:
+                await mailer.send_otp(
+                    to_email=recipient_email,
+                    code=code,
+                    purpose=purpose,
+                    expires_minutes=OTP_TTL_SECONDS // 60,
+                )
+            except MailDeliveryError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Unable to send verification email via SMTP. Check SMTP settings.",
+                ) from exc
+        return "email", None
+    return "local_dev_preview", _preview_otp(request, code)
+
+
 @router.post("/signup", response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-def signup(body: SignupRequest, request: Request) -> SignupResponse:
+async def signup(body: SignupRequest, request: Request) -> SignupResponse:
     auth_service: AuthService = request.app.state.auth_service
-    challenge, code, user = auth_service.initiate_signup(
+    challenge, code, user, recipient_email = await auth_service.ainitiate_signup(
         username=body.username,
         email=body.email,
         full_name=body.full_name,
         password=body.password,
         accepted_demo_terms=body.accepted_demo_terms,
+    )
+    delivery_channel, preview = await _dispatch_otp(
+        request, code=code, recipient_email=recipient_email, purpose="signup"
     )
     request.app.state.audit_log.append(
         actor_zone="api",
@@ -147,28 +176,39 @@ def signup(body: SignupRequest, request: Request) -> SignupResponse:
         event_type="auth.signup.initiated",
         entity_type="auth",
         entity_id=user.user_id,
-        payload={"role": user.role.value, "masked_email": challenge.masked_email},
+        payload={
+            "role": user.role.value,
+            "masked_email": challenge.masked_email,
+            "delivery_channel": delivery_channel,
+        },
     )
     return SignupResponse(
         challenge_id=challenge.challenge_id,
         masked_email=challenge.masked_email,
         expires_in_seconds=OTP_TTL_SECONDS,
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
-        dev_otp_preview=_preview_otp(request, code),
+        delivery_channel=delivery_channel,
+        dev_otp_preview=preview,
     )
 
 
 @router.post("/forgot-password", response_model=ForgotPasswordResponse)
-def forgot_password(body: ForgotPasswordRequest, request: Request) -> ForgotPasswordResponse:
+async def forgot_password(body: ForgotPasswordRequest, request: Request) -> ForgotPasswordResponse:
     auth_service: AuthService = request.app.state.auth_service
-    challenge, code = auth_service.initiate_password_reset(body.identifier)
+    challenge, code, recipient_email = await auth_service.ainitiate_password_reset(body.identifier)
+    delivery_channel, preview = await _dispatch_otp(
+        request, code=code, recipient_email=recipient_email, purpose="password_reset"
+    )
     request.app.state.audit_log.append(
         actor_zone="api",
         actor_id="anonymous",
         event_type="auth.password_reset.requested",
         entity_type="auth",
         entity_id=challenge.challenge_id,
-        payload={"masked_email": challenge.masked_email},
+        payload={
+            "masked_email": challenge.masked_email,
+            "delivery_channel": delivery_channel,
+        },
     )
     return ForgotPasswordResponse(
         message="If an account matches, a 6-digit verification code has been issued.",
@@ -176,7 +216,8 @@ def forgot_password(body: ForgotPasswordRequest, request: Request) -> ForgotPass
         masked_email=challenge.masked_email,
         expires_in_seconds=OTP_TTL_SECONDS,
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
-        dev_otp_preview=_preview_otp(request, code),
+        delivery_channel=delivery_channel,
+        dev_otp_preview=preview,
     )
 
 
