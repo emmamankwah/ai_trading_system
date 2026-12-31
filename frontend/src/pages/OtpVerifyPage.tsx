@@ -24,6 +24,7 @@ export function OtpVerifyPage() {
   const [resending, setResending] = useState(false);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [devCode, setDevCode] = useState<string | null>(routeState?.devOtpPreview ?? null);
+  const [attemptsLocked, setAttemptsLocked] = useState(false);
   const timer = useOtpTimer(
     routeState?.expiresInSeconds ?? 600,
     routeState?.resendCooldownSeconds ?? 30,
@@ -60,7 +61,11 @@ export function OtpVerifyPage() {
         });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed.');
+      const msg = err instanceof Error ? err.message : 'Verification failed.';
+      if (msg.toLowerCase().includes('maximum verification attempts')) {
+        setAttemptsLocked(true);
+      }
+      setError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -76,6 +81,7 @@ export function OtpVerifyPage() {
       timer.resetTimers(res.expires_in_seconds, res.resend_cooldown_seconds);
       setDevCode(res.dev_otp_preview);
       setCode('');
+      setAttemptsLocked(false);
       setInfoMessage('A fresh 6-digit verification code has been issued.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to resend code right now.');
@@ -143,7 +149,17 @@ export function OtpVerifyPage() {
         {error && <AuthAlert tone="error" message={error} />}
 
         <div className="space-y-2">
-          <OtpInput value={code} onChange={setCode} invalid={Boolean(error)} disabled={submitting} />
+          <OtpInput
+            value={code}
+            onChange={setCode}
+            invalid={Boolean(error)}
+            disabled={submitting || attemptsLocked}
+          />
+          {attemptsLocked && (
+            <p role="alert" className="text-[11px] font-semibold text-[#F85149]">
+              Challenge locked after repeated failed attempts. Request a new OTP code below.
+            </p>
+          )}
           <div className="flex items-center justify-between text-[11px] text-[#9AA7B4]">
             <span className="inline-flex items-center gap-1 font-mono-num">
               <Clock className="h-3.5 w-3.5 text-[#58A6FF]" aria-hidden="true" />
@@ -155,7 +171,7 @@ export function OtpVerifyPage() {
 
         <button
           type="submit"
-          disabled={submitting || timer.isExpired || code.length < 6}
+          disabled={submitting || timer.isExpired || attemptsLocked || code.length < 6}
           aria-busy={submitting}
           className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
         >
