@@ -359,3 +359,34 @@ class PostgresAuthRepository:
                 )
             )
             await db.commit()
+
+    async def store_reset_token(
+        self, *, raw_token: str, username: str, expires_at_utc: datetime
+    ) -> None:
+        now = datetime.now(UTC)
+        async with self._session_maker() as db:
+            db.add(
+                AuthResetTokenORM(
+                    token_hash=_hash_reset_token(raw_token),
+                    username=username,
+                    expires_at_utc=expires_at_utc,
+                    consumed_at_utc=None,
+                    created_at_utc=now,
+                )
+            )
+            await db.commit()
+
+    async def consume_reset_token(self, raw_token: str, now_utc: datetime) -> str | None:
+        digest = _hash_reset_token(raw_token)
+        async with self._session_maker() as db:
+            row = await db.scalar(
+                select(AuthResetTokenORM).where(AuthResetTokenORM.token_hash == digest)
+            )
+            if row is None or row.consumed_at_utc is not None:
+                return None
+            if now_utc >= row.expires_at_utc:
+                return None
+            row.consumed_at_utc = now_utc
+            username = row.username
+            await db.commit()
+            return username
