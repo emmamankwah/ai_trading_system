@@ -119,10 +119,14 @@ export function SafetyHeader({
   return (
     <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-[#2A3444] bg-[#1A2230] px-3">
       <div className="flex items-center gap-2.5">
-        <span className="inline-flex items-center gap-1.5 rounded bg-[#F2C94C] px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#1A1300]">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 rounded bg-[#F2C94C] px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#1A1300] hover:bg-[#F5D66B]"
+          title="Return to platform landing page"
+        >
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
           DEMO MODE ONLY — NO REAL MONEY
-        </span>
+        </Link>
         {renderExecutionPill()}
       </div>
 
@@ -166,9 +170,17 @@ export function SafetyHeader({
             {session.username} ({session.role})
           </span>
         ) : (
-          <Link to="/login" className="text-xs text-[#58A6FF] hover:underline">
-            Sign in
-          </Link>
+          <div className="flex items-center gap-2.5 text-xs">
+            <Link to="/login" className="text-[#58A6FF] hover:underline">
+              Sign in
+            </Link>
+            <Link
+              to="/signup"
+              className="rounded border border-[#2A3444] bg-[#0B0F14] px-2 py-0.5 text-[#E6EDF3] hover:border-[#58A6FF]/60"
+            >
+              Sign up
+            </Link>
+          </div>
         )}
       </div>
     </header>
