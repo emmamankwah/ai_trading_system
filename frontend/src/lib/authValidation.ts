@@ -46,3 +46,23 @@ export const signupSchema = z
   });
 
 export type SignupFormValues = z.infer<typeof signupSchema>;
+
+export function evaluatePasswordStrength(password: string): {
+  score: number;
+  label: 'Empty' | 'Weak' | 'Fair' | 'Strong' | 'Hardened';
+  rules: PasswordRuleResult[];
+} {
+  const rules: PasswordRuleResult[] = [
+    { id: 'len', label: 'At least 10 characters', passed: password.length >= 10 },
+    { id: 'upper', label: 'One uppercase letter (A-Z)', passed: STRONG_PASSWORD_REGEX.upper.test(password) },
+    { id: 'lower', label: 'One lowercase letter (a-z)', passed: STRONG_PASSWORD_REGEX.lower.test(password) },
+    { id: 'digit', label: 'One number (0-9)', passed: STRONG_PASSWORD_REGEX.digit.test(password) },
+    { id: 'symbol', label: 'One special symbol (!@#$...)', passed: STRONG_PASSWORD_REGEX.symbol.test(password) },
+  ];
+  const score = rules.filter((r) => r.passed).length;
+  if (password.length === 0) return { score: 0, label: 'Empty', rules };
+  if (score <= 2) return { score, label: 'Weak', rules };
+  if (score <= 3) return { score, label: 'Fair', rules };
+  if (score === 4) return { score, label: 'Strong', rules };
+  return { score, label: 'Hardened', rules };
+}
