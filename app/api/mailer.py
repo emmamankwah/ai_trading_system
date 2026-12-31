@@ -166,3 +166,22 @@ class GmailSmtpMailer:
             await asyncio.to_thread(self._send_sync, msg)
         except (smtplib.SMTPException, OSError) as exc:
             raise MailDeliveryError("Failed to deliver verification email via SMTP") from exc
+
+
+def create_otp_mailer(settings: ApiControlSettings) -> OtpMailer:
+    """Build a Gmail SMTP mailer when enabled, otherwise return a local dev no-op mailer."""
+    if not settings.smtp_enabled:
+        return NoopDevMailer()
+    if settings.smtp_username is None or settings.smtp_password is None:
+        raise ValueError("SMTP username and password are required when smtp_enabled=True")
+    from_email = settings.smtp_from_email or settings.smtp_username
+    return GmailSmtpMailer(
+        host=settings.smtp_host,
+        port=settings.smtp_port,
+        use_tls=settings.smtp_use_tls,
+        username=settings.smtp_username,
+        password=settings.smtp_password.get_secret_value(),
+        from_email=from_email,
+        from_name=settings.smtp_from_name,
+        timeout_seconds=settings.smtp_timeout_seconds,
+    )
