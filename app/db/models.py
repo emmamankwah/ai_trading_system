@@ -501,3 +501,17 @@ class AuthOtpChallengeORM(Base):
     consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_decoy: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class AuthResetTokenORM(Base):
+    """Persisted single-use password reset token stored exclusively as SHA-256 hash."""
+
+    __tablename__ = "auth_reset_tokens"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    expires_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at_utc: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at_utc: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
