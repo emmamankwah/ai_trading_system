@@ -66,3 +66,25 @@ export function evaluatePasswordStrength(password: string): {
   if (score === 4) return { score, label: 'Strong', rules };
   return { score, label: 'Hardened', rules };
 }
+
+export const forgotPasswordSchema = z.object({
+  identifier: z
+    .string()
+    .trim()
+    .min(1, 'Enter your username or email address')
+    .max(128, 'Identifier is too long'),
+});
+
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    new_password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((data) => data.new_password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
