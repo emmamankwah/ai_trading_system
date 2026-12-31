@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 from fastapi import Depends, Header, HTTPException, Request, status
 
@@ -14,6 +16,27 @@ from app.domain.enums import Role
 
 SESSION_COOKIE_NAME = "aifx_access_token"
 CSRF_HEADER_NAME = "X-CSRF-Token"
+OTP_TTL_SECONDS = 600
+OTP_RESEND_COOLDOWN_SECONDS = 30
+OTP_MAX_ATTEMPTS = 5
+RESET_TOKEN_TTL_SECONDS = 900
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def validate_password_strength(password: str) -> list[str]:
+    """Return unmet password policy requirements (empty list when strong)."""
+    errors: list[str] = []
+    if len(password) < 10:
+        errors.append("Password must be at least 10 characters long")
+    if not any(ch.isupper() for ch in password):
+        errors.append("Password must include at least one uppercase letter")
+    if not any(ch.islower() for ch in password):
+        errors.append("Password must include at least one lowercase letter")
+    if not any(ch.isdigit() for ch in password):
+        errors.append("Password must include at least one digit")
+    if not any(not ch.isalnum() for ch in password):
+        errors.append("Password must include at least one special character")
+    return errors
 
 
 def hash_password(password: str, salt: bytes | None = None) -> str:
