@@ -97,6 +97,47 @@ class ForgotPasswordResponse(BaseModel):
     dev_otp_preview: str | None = None
 
 
+class VerifyOtpRequest(BaseModel):
+    """Six-digit OTP verification payload."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    challenge_id: str = Field(min_length=1, max_length=128)
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class VerifyOtpResponse(BaseModel):
+    """OTP verification result for signup activation or password reset handoff."""
+
+    model_config = ConfigDict(frozen=True)
+
+    verified: bool
+    purpose: Literal["signup", "password_reset"]
+    message: str
+    reset_token: str | None = None
+    session: SessionInfoResponse | None = None
+
+
+class ResendOtpRequest(BaseModel):
+    """Request to rotate and resend an active OTP challenge."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    challenge_id: str = Field(min_length=1, max_length=128)
+
+
+class ResendOtpResponse(BaseModel):
+    """Response after rotating an OTP challenge."""
+
+    model_config = ConfigDict(frozen=True)
+
+    challenge_id: str
+    masked_email: str
+    expires_in_seconds: int
+    resend_cooldown_seconds: int
+    dev_otp_preview: str | None = None
+
+
 class WsTicketRequest(BaseModel):
     """Channel-scoped single-use WebSocket ticket request."""
 
