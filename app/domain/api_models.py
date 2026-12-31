@@ -76,6 +76,27 @@ class SignupResponse(BaseModel):
     dev_otp_preview: str | None = None
 
 
+class ForgotPasswordRequest(BaseModel):
+    """Password recovery request accepting a username or registered email."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    identifier: str = Field(min_length=1, max_length=128)
+
+
+class ForgotPasswordResponse(BaseModel):
+    """Anti-enumeration forgot-password response with OTP challenge metadata."""
+
+    model_config = ConfigDict(frozen=True)
+
+    message: str
+    challenge_id: str
+    masked_email: str
+    expires_in_seconds: int
+    resend_cooldown_seconds: int
+    dev_otp_preview: str | None = None
+
+
 class WsTicketRequest(BaseModel):
     """Channel-scoped single-use WebSocket ticket request."""
 
