@@ -73,3 +73,14 @@ export async function resetPasswordRequest(
     producerPhase: 'Phase 6',
   });
 }
+
+export async function logoutRequest(): Promise<{ status: string }> {
+  try {
+    return await apiFetch<{ status: string }>('/api/v1/auth/logout', {
+      method: 'POST',
+      producerPhase: 'Phase 6',
+    });
+  } finally {
+    setCsrfToken(null);
+  }
+}
