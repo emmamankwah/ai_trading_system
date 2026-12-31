@@ -1,0 +1,73 @@
+import { useRef } from 'react';
+import { sanitizeOtpDigits } from '@/lib/authValidation';
+
+interface OtpInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  length?: number;
+  disabled?: boolean;
+  invalid?: boolean;
+  autoFocus?: boolean;
+}
+
+export function OtpInput({
+  value,
+  onChange,
+  length = 6,
+  disabled = false,
+  invalid = false,
+  autoFocus = true,
+}: OtpInputProps) {
+  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const digits = sanitizeOtpDigits(value, length);
+
+  function focusIndex(index: number) {
+    const clamped = Math.max(0, Math.min(length - 1, index));
+    inputRefs.current[clamped]?.focus();
+  }
+
+  function handleChange(index: number, raw: string) {
+    const cleaned = sanitizeOtpDigits(raw, length);
+    if (!cleaned) {
+      const next = digits.split('');
+      next[index] = '';
+      onChange(next.join('').slice(0, length));
+      return;
+    }
+    const next = digits.padEnd(length, ' ').split('');
+    next[index] = cleaned[cleaned.length - 1] ?? '';
+    const merged = next.map((ch) => (ch === ' ' ? '' : ch)).join('');
+    onChange(sanitizeOtpDigits(merged, length));
+    if (index < length - 1) {
+      focusIndex(index + 1);
+    }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-2" role="group" aria-label="6-digit verification code">
+      {Array.from({ length }, (_, index) => (
+        <input
+          key={index}
+          ref={(el) => {
+            inputRefs.current[index] = el;
+          }}
+          type="text"
+          inputMode="numeric"
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          autoFocus={autoFocus && index === 0}
+          maxLength={1}
+          disabled={disabled}
+          aria-label={`Digit ${index + 1} of ${length}`}
+          aria-invalid={invalid || undefined}
+          value={digits[index] ?? ''}
+          onChange={(e) => handleChange(index, e.target.value)}
+          className={`font-mono-num h-12 w-full max-w-[3.25rem] rounded-md border bg-[#0B0F14] text-center text-lg font-bold text-[#E6EDF3] transition-colors disabled:opacity-50 ${
+            invalid
+              ? 'border-[#F85149] focus:border-[#F85149]'
+              : 'border-[#2A3444] hover:border-[#3B495F] focus:border-[#58A6FF]'
+          }`}
+        />
+      ))}
+    </div>
+  );
+}
