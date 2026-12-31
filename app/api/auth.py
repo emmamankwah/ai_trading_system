@@ -61,6 +61,31 @@ def mask_email(email: str) -> str:
     return f"{masked_local}@{masked_domain}"
 
 
+def generate_otp_code() -> str:
+    """Generate a cryptographically random 6-digit OTP code."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
+def hash_otp(code: str, salt: bytes | None = None) -> str:
+    """Hash a 6-digit OTP using salted SHA-256 (`sha256$salt$digest`)."""
+    use_salt = salt if salt is not None else secrets.token_bytes(16)
+    digest = hashlib.sha256(use_salt + code.encode("utf-8")).hexdigest()
+    return f"sha256${use_salt.hex()}${digest}"
+
+
+def verify_otp_hash(code: str, stored_hash: str) -> bool:
+    """Verify an OTP code against `sha256$salt$digest` in constant time."""
+    try:
+        scheme, salt_hex, expected_hex = stored_hash.split("$", 2)
+        if scheme != "sha256":
+            return False
+        salt = bytes.fromhex(salt_hex)
+        computed = hashlib.sha256(salt + code.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(computed, expected_hex)
+    except ValueError:
+        return False
+
+
 def hash_password(password: str, salt: bytes | None = None) -> str:
     """Hash a password using stdlib scrypt (zero extra dependencies)."""
     use_salt = salt if salt is not None else secrets.token_bytes(16)
