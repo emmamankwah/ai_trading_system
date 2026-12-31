@@ -63,4 +63,35 @@ describe('LoginPage and SignupPage flows', () => {
     });
     expect(screen.getByText(/654321/)).toBeInTheDocument();
   });
+
+  it('renders the real SMTP error message when signup returns structured 503', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          code: 'HTTP_503',
+          message: 'Unable to send verification email via SMTP. Check SMTP settings.',
+          request_id: 'req-1',
+        }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    renderAt('/signup');
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Alice Demo' } });
+    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'alice_demo' } });
+    fireEvent.change(screen.getByLabelText(/Email/i), { target: { value: 'alice@example.com' } });
+    fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'Strong!Pass1' } });
+    fireEvent.change(screen.getByLabelText(/Confirm Password/i), {
+      target: { value: 'Strong!Pass1' },
+    });
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Create Account & Send OTP/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Unable to send verification email via SMTP\. Check SMTP settings\./i),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/not yet implemented/i)).not.toBeInTheDocument();
+  });
 });
