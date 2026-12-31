@@ -8,14 +8,16 @@ import {
   DevOtpBanner,
   OtpInput,
 } from '@/components/auth';
+import { useVerifyOtpMutation } from '@/hooks/useAuthMutations';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
-import { resendOtpRequest, verifyOtpRequest } from '@/lib/authApi';
+import { resendOtpRequest } from '@/lib/authApi';
 import { parseOtpRouteState } from '@/lib/authFlowState';
 import { otpCodeSchema } from '@/lib/authValidation';
 
 export function OtpVerifyPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const verifyOtpMutation = useVerifyOtpMutation();
   const routeState = parseOtpRouteState(location.state);
   const purpose = routeState?.purpose ?? 'signup';
   const [code, setCode] = useState('');
@@ -24,6 +26,9 @@ export function OtpVerifyPage() {
   const [resending, setResending] = useState(false);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [devCode, setDevCode] = useState<string | null>(routeState?.devOtpPreview ?? null);
+  const [deliveryChannel, setDeliveryChannel] = useState<'email' | 'local_dev_preview' | undefined>(
+    routeState?.deliveryChannel,
+  );
   const [attemptsLocked, setAttemptsLocked] = useState(false);
   const timer = useOtpTimer(
     routeState?.expiresInSeconds ?? 600,
@@ -47,7 +52,7 @@ export function OtpVerifyPage() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await verifyOtpRequest({
+      const res = await verifyOtpMutation.mutateAsync({
         challenge_id: routeState.challengeId,
         code: parsed.data.code,
       });
@@ -80,6 +85,7 @@ export function OtpVerifyPage() {
       const res = await resendOtpRequest({ challenge_id: routeState.challengeId });
       timer.resetTimers(res.expires_in_seconds, res.resend_cooldown_seconds);
       setDevCode(res.dev_otp_preview);
+      setDeliveryChannel(res.delivery_channel);
       setCode('');
       setAttemptsLocked(false);
       setInfoMessage('A fresh 6-digit verification code has been issued.');
@@ -144,6 +150,13 @@ export function OtpVerifyPage() {
           className="space-y-5"
           noValidate
         >
+        {deliveryChannel === 'email' && routeState && (
+          <AuthAlert
+            tone="info"
+            title="Check your email inbox"
+            message={`A 6-digit verification code was sent to ${routeState.maskedEmail}.`}
+          />
+        )}
         {devCode && <DevOtpBanner code={devCode} onFillCode={(next) => setCode(next)} />}
         {infoMessage && <AuthAlert tone="success" message={infoMessage} />}
         {error && <AuthAlert tone="error" message={error} />}
