@@ -175,3 +175,42 @@ def forgot_password(body: ForgotPasswordRequest, request: Request) -> ForgotPass
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
         dev_otp_preview=_preview_otp(request, code),
     )
+
+
+@router.post("/otp/verify", response_model=VerifyOtpResponse)
+def verify_otp(body: VerifyOtpRequest, request: Request, response: Response) -> VerifyOtpResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    challenge, user, reset_token = auth_service.verify_otp(body.challenge_id, body.code)
+    actor = user.username if user is not None else "anonymous"
+    entity_id = user.user_id if user is not None else challenge.challenge_id
+    request.app.state.audit_log.append(
+        actor_zone="api",
+        actor_id=actor,
+        event_type="auth.otp.verified",
+        entity_type="auth",
+        entity_id=entity_id,
+        payload={"purpose": challenge.purpose},
+    )
+    if challenge.purpose == "signup" and user is not None:
+        session = auth_service.create_session(user)
+        _set_session_cookie(response, request, session.session_id)
+        session_info = SessionInfoResponse(
+            user_id=user.user_id,
+            username=user.username,
+            role=user.role,
+            session_expires_at_utc=session.expires_at_utc,
+            reauth_valid_until_utc=session.reauth_valid_until_utc,
+            csrf_token=session.csrf_token,
+        )
+        return VerifyOtpResponse(
+            verified=True,
+            purpose="signup",
+            message="Email verified. Demo viewer session activated.",
+            session=session_info,
+        )
+    return VerifyOtpResponse(
+        verified=True,
+        purpose="password_reset",
+        message="Verification code accepted. You may now set a new password.",
+        reset_token=reset_token,
+    )
