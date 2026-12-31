@@ -132,10 +132,18 @@ export function LoginPage() {
         <button
           type="submit"
           disabled={submitting}
+          aria-busy={submitting}
           className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
         >
           {submitting ? 'Signing in...' : 'Sign In (Demo Dashboard)'}
         </button>
+
+        <p className="rounded-md border border-[#2A3444] bg-[#0B0F14]/70 px-3 py-2 text-[11px] text-[#7D8A99]">
+          Demo RBAC enforced server-side. Broker credentials are never requested on this form.
+        </p>
+        <div role="status" aria-live="polite" className="sr-only">
+          {submitting ? 'Authenticating demo session' : ''}
+        </div>
       </form>
     </AuthShell>
   );
