@@ -5,6 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.auth import (
+    OTP_RESEND_COOLDOWN_SECONDS,
+    OTP_TTL_SECONDS,
     SESSION_COOKIE_NAME,
     AuthService,
     SessionRecord,
@@ -12,9 +14,19 @@ from app.api.auth import (
     require_csrf,
 )
 from app.domain.api_models import (
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
     LoginRequest,
     ReauthRequest,
+    ResendOtpRequest,
+    ResendOtpResponse,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
     SessionInfoResponse,
+    SignupRequest,
+    SignupResponse,
+    VerifyOtpRequest,
+    VerifyOtpResponse,
     WsTicketRequest,
     WsTicketResponse,
 )
@@ -107,3 +119,37 @@ def issue_ws_ticket(
     auth_service: AuthService = request.app.state.auth_service
     ticket_rec = auth_service.mint_ws_ticket(session.user, body.channel)
     return WsTicketResponse(ticket=ticket_rec.ticket, expires_at_utc=ticket_rec.expires_at_utc)
+
+
+def _preview_otp(request: Request, code: str | None) -> str | None:
+    if code is None:
+        return None
+    settings = request.app.state.settings
+    return code if settings.app_env == "local_dev" else None
+
+
+@router.post("/signup", response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
+def signup(body: SignupRequest, request: Request) -> SignupResponse:
+    auth_service: AuthService = request.app.state.auth_service
+    challenge, code, user = auth_service.initiate_signup(
+        username=body.username,
+        email=body.email,
+        full_name=body.full_name,
+        password=body.password,
+        accepted_demo_terms=body.accepted_demo_terms,
+    )
+    request.app.state.audit_log.append(
+        actor_zone="api",
+        actor_id=user.username,
+        event_type="auth.signup.initiated",
+        entity_type="auth",
+        entity_id=user.user_id,
+        payload={"role": user.role.value, "masked_email": challenge.masked_email},
+    )
+    return SignupResponse(
+        challenge_id=challenge.challenge_id,
+        masked_email=challenge.masked_email,
+        expires_in_seconds=OTP_TTL_SECONDS,
+        resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
+        dev_otp_preview=_preview_otp(request, code),
+    )
