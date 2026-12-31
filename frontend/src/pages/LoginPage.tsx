@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
 import { loginRequest } from '@/lib/authApi';
 import { readRememberedUsername, saveRememberedUsername } from '@/lib/authFlowState';
@@ -41,6 +41,19 @@ export function LoginPage() {
     <AuthShell
       title="Operator & Viewer Sign-In"
       subtitle="Authenticate to access the AI Forex Demo Trading Command Center."
+      footer={
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Need demo access?{' '}
+            <Link to="/signup" className="font-semibold text-[#58A6FF] hover:underline">
+              Create account
+            </Link>
+          </span>
+          <Link to="/" className="text-[#9AA7B4] hover:text-[#E6EDF3]">
+            ← Back to home
+          </Link>
+        </div>
+      }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && <AuthAlert tone="error" message={error} />}
@@ -69,7 +82,17 @@ export function LoginPage() {
           />
         </FormField>
 
-        <FormField id="login-password" label="Password" error={fieldErrors.password} required>
+        <FormField
+          id="login-password"
+          label="Password"
+          error={fieldErrors.password}
+          rightSlot={
+            <Link to="/forgot-password" className="text-[11px] font-medium text-[#58A6FF] hover:underline">
+              Forgot password?
+            </Link>
+          }
+          required
+        >
           <PasswordInput
             id="login-password"
             value={password}
