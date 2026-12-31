@@ -313,6 +313,79 @@ class AuthService:
         self._ws_tickets[ticket] = rec
         return rec
 
+    async def aregister_user(self, user: UserRecord) -> None:
+        if self._repo is not None:
+            await self._repo.upsert_user(self._user_to_stored(user))
+            return
+        self.register_user(user)
+
+    async def aauthenticate(self, identifier: str, password: str) -> UserRecord | None:
+        if self._repo is None:
+            return self.authenticate(identifier, password)
+        norm = identifier.strip()
+        stored = await self._repo.get_user_by_username(norm)
+        if stored is None and "@" in norm:
+            stored = await self._repo.get_user_by_email(norm)
+        if stored is None or not stored.is_verified:
+            return None
+        if not verify_password(password, stored.password_hash):
+            return None
+        return self._stored_to_user(stored)
+
+    async def acreate_session(self, user: UserRecord, ttl_minutes: int = 60) -> SessionRecord:
+        rec = SessionRecord(
+            session_id=secrets.token_urlsafe(32),
+            user=user,
+            csrf_token=secrets.token_urlsafe(24),
+            expires_at_utc=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
+        )
+        if self._repo is not None:
+            await self._repo.create_session(
+                StoredSession(
+                    session_id=rec.session_id,
+                    user=self._user_to_stored(user),
+                    csrf_token=rec.csrf_token,
+                    expires_at_utc=rec.expires_at_utc,
+                )
+            )
+            return rec
+        self._sessions[rec.session_id] = rec
+        return rec
+
+    async def aget_session(self, session_id: str | None) -> SessionRecord | None:
+        if not session_id:
+            return None
+        if self._repo is None:
+            return self.get_session(session_id)
+        stored = await self._repo.get_session(session_id)
+        return self._stored_to_session(stored) if stored is not None else None
+
+    async def arevoke_session(self, session_id: str | None) -> None:
+        if not session_id:
+            return
+        if self._repo is None:
+            self.revoke_session(session_id)
+            return
+        await self._repo.revoke_session(session_id)
+
+    async def agrant_stepup_reauth(self, session: SessionRecord, password: str) -> datetime:
+        if not verify_password(password, session.user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid password for step-up re-authentication",
+            )
+        valid_until = datetime.now(UTC) + timedelta(seconds=120)
+        session.reauth_valid_until_utc = valid_until
+        if self._repo is not None:
+            await self._repo.set_stepup_reauth(session.session_id, valid_until)
+        return valid_until
+
+    async def aconsume_stepup_reauth(self, session: SessionRecord) -> bool:
+        if self._repo is None:
+            return self.consume_stepup_reauth(session)
+        session.reauth_valid_until_utc = None
+        return await self._repo.consume_stepup_reauth(session.session_id, datetime.now(UTC))
+
     def consume_ws_ticket(self, ticket: str, channel: str) -> WsTicketRecord | None:
         rec = self._ws_tickets.pop(ticket, None)
         if rec is None:
