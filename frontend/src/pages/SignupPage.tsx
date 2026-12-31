@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import {
   AuthAlert,
@@ -10,11 +10,13 @@ import {
   PasswordStrengthMeter,
 } from '@/components/auth';
 import { signupRequest } from '@/lib/authApi';
+import type { OtpRouteState } from '@/types/auth';
 import { extractFieldErrors, signupSchema } from '@/lib/authValidation';
 
 const SIGNUP_STEPS = ['Account Details', 'Verify OTP', 'Demo Console'];
 
 export function SignupPage() {
+  const navigate = useNavigate();
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -43,13 +45,24 @@ export function SignupPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      await signupRequest({
+      const res = await signupRequest({
         full_name: parsed.data.full_name,
         username: parsed.data.username,
         email: parsed.data.email,
         password: parsed.data.password,
         accepted_demo_terms: parsed.data.accepted_demo_terms,
       });
+      setPassword('');
+      setConfirmPassword('');
+      const state: OtpRouteState = {
+        challengeId: res.challenge_id,
+        purpose: 'signup',
+        maskedEmail: res.masked_email,
+        expiresInSeconds: res.expires_in_seconds,
+        resendCooldownSeconds: res.resend_cooldown_seconds,
+        devOtpPreview: res.dev_otp_preview,
+      };
+      navigate('/verify-otp', { state });
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
