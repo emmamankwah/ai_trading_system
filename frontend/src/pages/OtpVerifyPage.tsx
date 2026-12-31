@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AuthAlert, AuthShell, AuthStepIndicator, OtpInput } from '@/components/auth';
+import {
+  AuthAlert,
+  AuthShell,
+  AuthStepIndicator,
+  DevOtpBanner,
+  OtpInput,
+} from '@/components/auth';
 import { useOtpTimer } from '@/hooks/useOtpTimer';
 import { resendOtpRequest, verifyOtpRequest } from '@/lib/authApi';
 import { parseOtpRouteState } from '@/lib/authFlowState';
@@ -101,14 +107,38 @@ export function OtpVerifyPage() {
         </div>
       }
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void handleVerify();
-        }}
-        className="space-y-5"
-        noValidate
-      >
+      {!routeState ? (
+        <div className="space-y-4">
+          <AuthAlert
+            tone="warning"
+            title="No active verification challenge"
+            message="Start from Sign Up or Forgot Password to generate a fresh 6-digit OTP code."
+          />
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/signup"
+              className="flex-1 rounded-md bg-[#58A6FF] px-4 py-2 text-center text-xs font-bold text-[#0B0F14] hover:bg-[#79B8FF]"
+            >
+              Go to Sign Up
+            </Link>
+            <Link
+              to="/forgot-password"
+              className="flex-1 rounded-md border border-[#2A3444] bg-[#0B0F14] px-4 py-2 text-center text-xs font-semibold text-[#E6EDF3] hover:border-[#58A6FF]/60"
+            >
+              Reset Password
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleVerify();
+          }}
+          className="space-y-5"
+          noValidate
+        >
+        {devCode && <DevOtpBanner code={devCode} onFillCode={(next) => setCode(next)} />}
         {infoMessage && <AuthAlert tone="success" message={infoMessage} />}
         {error && <AuthAlert tone="error" message={error} />}
 
@@ -147,7 +177,8 @@ export function OtpVerifyPage() {
                 : `Resend in ${timer.cooldownIn}s`}
           </button>
         </div>
-      </form>
+        </form>
+      )}
     </AuthShell>
   );
 }
