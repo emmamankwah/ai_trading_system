@@ -85,4 +85,18 @@ describe('ForgotPasswordPage and OtpVerifyPage flows', () => {
     });
     expect(screen.getByText(/777888/)).toBeInTheDocument();
   });
+
+  it('displays email inbox prompt when OTP delivery_channel is email', () => {
+    renderAt('/verify-otp', {
+      challengeId: 'chl_email_1',
+      purpose: 'signup',
+      maskedEmail: 'g***r@g***.com',
+      expiresInSeconds: 600,
+      resendCooldownSeconds: 30,
+      deliveryChannel: 'email',
+      devOtpPreview: null,
+    });
+    expect(screen.getByText(/Check your email inbox/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Local dev preview code/i)).not.toBeInTheDocument();
+  });
 });
