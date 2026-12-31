@@ -8,7 +8,7 @@ import {
   PasswordInput,
   PasswordStrengthMeter,
 } from '@/components/auth';
-import { forgotPasswordRequest } from '@/lib/authApi';
+import { forgotPasswordRequest, resetPasswordRequest } from '@/lib/authApi';
 import { parseResetRouteState } from '@/lib/authFlowState';
 import {
   extractFieldErrors,
@@ -31,6 +31,7 @@ export function ForgotPasswordPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resetDone, setResetDone] = useState(false);
 
   async function handleRequestCode(e: React.FormEvent) {
     e.preventDefault();
@@ -72,6 +73,24 @@ export function ForgotPasswordPage() {
       return;
     }
     setFieldErrors({});
+    if (!resetRoute?.resetToken) {
+      setError('Missing reset token. Please restart password recovery.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await resetPasswordRequest({
+        reset_token: resetRoute.resetToken,
+        new_password: parsed.data.new_password,
+      });
+      setNewPassword('');
+      setConfirmPassword('');
+      setResetDone(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to reset password.');
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
