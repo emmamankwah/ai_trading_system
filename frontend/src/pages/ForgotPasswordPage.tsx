@@ -208,6 +208,10 @@ export function ForgotPasswordPage() {
         >
           {submitting ? 'Sending code...' : 'Send 6-Digit Recovery Code'}
         </button>
+        <p className="rounded-md border border-[#2A3444] bg-[#0B0F14]/70 px-3 py-2 text-[11px] text-[#7D8A99]">
+          Recovery tokens are single-use and expire after 15 minutes. Completing a reset immediately
+          signs out every active session.
+        </p>
         </form>
       )}
     </AuthShell>
