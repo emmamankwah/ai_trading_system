@@ -61,6 +61,15 @@ class ApiControlSettings(BaseSettings):
     calendar_feed_enabled: bool = False
     calendar_feed_url: str = "https://nfs.faireconomy.media/ff_calendar_thisweek.json"
     calendar_poll_interval_seconds: float = Field(default=900.0, ge=60.0, le=86400.0)
+    smtp_enabled: bool = False
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_use_tls: bool = True
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from_email: str | None = None
+    smtp_from_name: str = "AI Forex Demo Terminal"
+    smtp_timeout_seconds: float = Field(default=10.0, ge=1.0, le=60.0)
 
     @field_validator("host")
     @classmethod
