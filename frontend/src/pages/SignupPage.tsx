@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AuthShell, AuthStepIndicator, FormField } from '@/components/auth';
+import {
+  AuthShell,
+  AuthStepIndicator,
+  FormField,
+  PasswordInput,
+  PasswordStrengthMeter,
+} from '@/components/auth';
 
 const SIGNUP_STEPS = ['Account Details', 'Verify OTP', 'Demo Console'];
 
@@ -8,6 +14,8 @@ export function SignupPage() {
   const [fullName, setFullName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   return (
@@ -70,6 +78,36 @@ export function SignupPage() {
             />
           </FormField>
         </div>
+        <FormField id="signup-password" label="Password" error={fieldErrors.password} required>
+          <PasswordInput
+            id="signup-password"
+            value={password}
+            onChange={setPassword}
+            autoComplete="new-password"
+            placeholder="Create a strong password"
+            invalid={Boolean(fieldErrors.password)}
+            required
+          />
+        </FormField>
+
+        <PasswordStrengthMeter password={password} />
+
+        <FormField
+          id="signup-confirm-password"
+          label="Confirm Password"
+          error={fieldErrors.confirmPassword}
+          required
+        >
+          <PasswordInput
+            id="signup-confirm-password"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            autoComplete="new-password"
+            placeholder="Re-enter your password"
+            invalid={Boolean(fieldErrors.confirmPassword)}
+            required
+          />
+        </FormField>
       </form>
     </AuthShell>
   );
