@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   forgotPasswordRequest,
   loginRequest,
+  logoutRequest,
   resendOtpRequest,
   resetPasswordRequest,
   signupRequest,
@@ -53,6 +54,16 @@ export function useResetPasswordMutation() {
   return useMutation({
     mutationFn: resetPasswordRequest,
     onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['session', 'me'] });
+    },
+  });
+}
+
+export function useLogoutMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: logoutRequest,
+    onSettled: () => {
       queryClient.removeQueries({ queryKey: ['session', 'me'] });
     },
   });
