@@ -1,4 +1,5 @@
 import { CheckCircle2, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { useSystemHealth } from '@/hooks/useDashboardData';
 
 const CONTROL_GATES = [
   { gate: 'EXEC_CEILING', status: 'HARD-LOCKED DEMO', tone: 'text-[#3FB950]' },
@@ -10,6 +11,9 @@ const CONTROL_GATES = [
 ];
 
 export function HeroTerminalPreview() {
+  const health = useSystemHealth();
+  const isOnline = Boolean(health.data);
+
   return (
     <div className="rounded-xl border border-[#2A3444] bg-[#121821] shadow-2xl">
       <div className="flex items-center justify-between border-b border-[#2A3444] bg-[#1A2230] px-4 py-2.5">
@@ -17,9 +21,15 @@ export function HeroTerminalPreview() {
           <ShieldCheck className="h-4 w-4 text-[#3FB950]" aria-hidden="true" />
           Control-Plane Safety Snapshot
         </div>
-        <span className="rounded border border-[#F2C94C]/50 bg-[#F2C94C]/15 px-2 py-0.5 text-[10px] font-bold text-[#F2C94C]">
-          ARCHITECTURE SPEC
-        </span>
+        {isOnline && health.data ? (
+          <span className="rounded border border-[#3FB950]/50 bg-[#3FB950]/15 px-2 py-0.5 text-[10px] font-bold text-[#3FB950]">
+            CONTROL PLANE ONLINE · {health.data.execution_mode.toUpperCase()}
+          </span>
+        ) : (
+          <span className="rounded border border-[#F2C94C]/50 bg-[#F2C94C]/15 px-2 py-0.5 text-[10px] font-bold text-[#F2C94C]">
+            ARCHITECTURE SPEC
+          </span>
+        )}
       </div>
 
       <div className="space-y-4 p-5">
