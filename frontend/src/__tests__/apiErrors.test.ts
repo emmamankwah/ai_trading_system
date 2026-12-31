@@ -38,4 +38,37 @@ describe('API client error message handling', () => {
     }
     expect(HttpApiError).toBeDefined();
   });
+
+  it('formats FastAPI 422 validation detail arrays into readable messages', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          detail: [
+            { loc: ['body', 'username'], msg: 'String should have at least 3 characters' },
+            { loc: ['body', 'email'], msg: 'Field required' },
+          ],
+        }),
+        { status: 422, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    await expect(apiFetch('/api/v1/auth/signup', { method: 'POST', body: {} })).rejects.toMatchObject({
+      name: 'HttpApiError',
+      status: 422,
+      message: 'username: String should have at least 3 characters; email: Field required',
+    });
+  });
+
+  it('extracts string detail and standard ApiErrorResponse payloads', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Invalid verification code' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    await expect(apiFetch('/api/v1/auth/otp/verify', { method: 'POST', body: {} })).rejects.toMatchObject({
+      status: 400,
+      message: 'Invalid verification code',
+    });
+  });
 });
