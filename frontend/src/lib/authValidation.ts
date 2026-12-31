@@ -7,3 +7,42 @@ export const loginSchema = z.object({
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
+
+export const STRONG_PASSWORD_REGEX = {
+  upper: /[A-Z]/,
+  lower: /[a-z]/,
+  digit: /\d/,
+  symbol: /[^A-Za-z0-9]/,
+};
+
+const strongPasswordSchema = z
+  .string()
+  .min(10, 'Password must be at least 10 characters')
+  .max(256, 'Password is too long')
+  .refine((v) => STRONG_PASSWORD_REGEX.upper.test(v), 'Include at least one uppercase letter')
+  .refine((v) => STRONG_PASSWORD_REGEX.lower.test(v), 'Include at least one lowercase letter')
+  .refine((v) => STRONG_PASSWORD_REGEX.digit.test(v), 'Include at least one digit')
+  .refine((v) => STRONG_PASSWORD_REGEX.symbol.test(v), 'Include at least one special character');
+
+export const signupSchema = z
+  .object({
+    full_name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80, 'Full name is too long'),
+    username: z
+      .string()
+      .trim()
+      .min(3, 'Username must be at least 3 characters')
+      .max(32, 'Username must be 32 characters or fewer')
+      .regex(/^[a-zA-Z0-9_.-]+$/, 'Use letters, numbers, dots, underscores, or hyphens only'),
+    email: z.string().trim().email('Enter a valid email address').max(128, 'Email is too long'),
+    password: strongPasswordSchema,
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+    accepted_demo_terms: z.boolean().refine((val) => val === true, {
+      message: 'You must acknowledge demo-only trading terms',
+    }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export type SignupFormValues = z.infer<typeof signupSchema>;
