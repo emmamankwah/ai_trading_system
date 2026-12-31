@@ -98,3 +98,71 @@ def build_otp_email_message(
     msg.set_content(text_body)
     msg.add_alternative(html_body, subtype="html")
     return msg
+
+
+class GmailSmtpMailer:
+    """Async-safe Gmail SMTP OTP sender using STARTTLS (587) or SSL (465)."""
+
+    is_smtp_enabled = True
+
+    def __init__(
+        self,
+        *,
+        host: str,
+        port: int,
+        use_tls: bool,
+        username: str,
+        password: str,
+        from_email: str,
+        from_name: str,
+        timeout_seconds: float = 10.0,
+    ) -> None:
+        self._host = host
+        self._port = port
+        self._use_tls = use_tls
+        self._username = username
+        self._password = password
+        self._from_email = from_email
+        self._from_name = from_name
+        self._timeout_seconds = timeout_seconds
+
+    def _send_sync(self, msg: EmailMessage) -> None:
+        ssl_ctx = ssl.create_default_context()
+        if self._port == 465:
+            with smtplib.SMTP_SSL(
+                self._host,
+                self._port,
+                timeout=self._timeout_seconds,
+                context=ssl_ctx,
+            ) as smtp:
+                smtp.login(self._username, self._password)
+                smtp.send_message(msg)
+            return
+        with smtplib.SMTP(self._host, self._port, timeout=self._timeout_seconds) as smtp:
+            smtp.ehlo()
+            if self._use_tls:
+                smtp.starttls(context=ssl_ctx)
+                smtp.ehlo()
+            smtp.login(self._username, self._password)
+            smtp.send_message(msg)
+
+    async def send_otp(
+        self,
+        *,
+        to_email: str,
+        code: str,
+        purpose: MailPurpose,
+        expires_minutes: int = 10,
+    ) -> None:
+        msg = build_otp_email_message(
+            from_name=self._from_name,
+            from_email=self._from_email,
+            to_email=to_email,
+            code=code,
+            purpose=purpose,
+            expires_minutes=expires_minutes,
+        )
+        try:
+            await asyncio.to_thread(self._send_sync, msg)
+        except (smtplib.SMTPException, OSError) as exc:
+            raise MailDeliveryError("Failed to deliver verification email via SMTP") from exc
