@@ -360,6 +360,57 @@ class AuthService:
         )
         return challenge, code
 
+    def verify_otp(
+        self, challenge_id: str, code: str
+    ) -> tuple[OtpChallengeRecord, UserRecord | None, str | None]:
+        """Verify an OTP challenge with expiry, lockout, and single-use guarantees."""
+        challenge = self._otp_challenges.get(challenge_id)
+        if challenge is None or challenge.consumed:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or already used verification challenge",
+            )
+        now = datetime.now(UTC)
+        if now >= challenge.expires_at_utc:
+            raise HTTPException(
+                status_code=status.HTTP_410_GONE,
+                detail="Verification code has expired. Please request a new code.",
+            )
+        if challenge.attempts >= challenge.max_attempts:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Maximum verification attempts exceeded. Request a new code.",
+            )
+        if challenge.is_decoy or not verify_otp_hash(code, challenge.code_hash):
+            challenge.attempts += 1
+            remaining = max(challenge.max_attempts - challenge.attempts, 0)
+            if remaining == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail="Maximum verification attempts exceeded. Request a new code.",
+                )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid verification code. {remaining} attempts remaining.",
+            )
+        challenge.consumed = True
+        user = self._users.get(challenge.username) if challenge.username else None
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Associated account could not be found",
+            )
+        if challenge.purpose == "signup":
+            user.is_verified = True
+            return challenge, user, None
+        token = secrets.token_urlsafe(32)
+        self._reset_tokens[token] = PasswordResetTokenRecord(
+            token=token,
+            username=user.username,
+            expires_at_utc=now + timedelta(seconds=RESET_TOKEN_TTL_SECONDS),
+        )
+        return challenge, user, token
+
 
 def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
