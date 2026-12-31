@@ -1,12 +1,18 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
 import { loginRequest } from '@/lib/authApi';
-import { readRememberedUsername, saveRememberedUsername } from '@/lib/authFlowState';
+import {
+  parseLoginRouteState,
+  readRememberedUsername,
+  saveRememberedUsername,
+} from '@/lib/authFlowState';
 import { extractFieldErrors, loginSchema } from '@/lib/authValidation';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeState = parseLoginRouteState(location.state);
   const [username, setUsername] = useState(() => readRememberedUsername());
   const [rememberUsername, setRememberUsername] = useState(() => Boolean(readRememberedUsername()));
   const [password, setPassword] = useState('');
@@ -55,7 +61,15 @@ export function LoginPage() {
         </div>
       }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
+        {routeState?.passwordResetSuccess && (
+          <AuthAlert
+            tone="success"
+            title="Password updated"
+            message="Your previous sessions were revoked. Sign in with your new password."
+          />
+        )}
+        {routeState?.notice && <AuthAlert tone="info" message={routeState.notice} />}
         {error && <AuthAlert tone="error" message={error} />}
 
         <FormField
