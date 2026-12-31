@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
 import {
   AuthShell,
   AuthStepIndicator,
@@ -16,6 +17,7 @@ export function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   return (
@@ -108,6 +110,34 @@ export function SignupPage() {
             required
           />
         </FormField>
+        <div className="flex items-start gap-2 rounded-md border border-[#3FB950]/35 bg-[#3FB950]/10 p-2.5 text-[11px] text-[#9AA7B4]">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3FB950]" aria-hidden="true" />
+          <span>
+            Role assigned on verification: <strong className="text-[#3FB950]">viewer</strong>{' '}
+            (read-only). Operator actions require out-of-band provisioning.
+          </span>
+        </div>
+
+        <div className="space-y-1">
+          <label className="flex cursor-pointer items-start gap-2 text-xs text-[#9AA7B4]">
+            <input
+              id="signup-terms"
+              type="checkbox"
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              className="mt-0.5 h-3.5 w-3.5 rounded border-[#2A3444] bg-[#0B0F14] accent-[#58A6FF]"
+            />
+            <span>
+              I acknowledge this platform operates in <strong>DEMO MODE ONLY</strong> with zero real
+              money execution.
+            </span>
+          </label>
+          {fieldErrors.accepted_demo_terms && (
+            <p role="alert" className="text-[11px] font-medium text-[#F85149]">
+              {fieldErrors.accepted_demo_terms}
+            </p>
+          )}
+        </div>
       </form>
     </AuthShell>
   );
