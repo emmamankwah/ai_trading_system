@@ -51,6 +51,31 @@ class ReauthRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class SignupRequest(BaseModel):
+    """Self-registration request (always provisions least-privilege viewer role)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    username: str = Field(min_length=3, max_length=32, pattern=r"^[a-zA-Z0-9_.-]+$")
+    email: str = Field(min_length=5, max_length=128)
+    full_name: str = Field(min_length=2, max_length=80)
+    password: str = Field(min_length=10, max_length=256)
+    accepted_demo_terms: bool
+
+
+class SignupResponse(BaseModel):
+    """Signup initiation response containing OTP verification challenge metadata."""
+
+    model_config = ConfigDict(frozen=True)
+
+    challenge_id: str
+    purpose: Literal["signup"] = "signup"
+    masked_email: str
+    expires_in_seconds: int
+    resend_cooldown_seconds: int
+    dev_otp_preview: str | None = None
+
+
 class WsTicketRequest(BaseModel):
     """Channel-scoped single-use WebSocket ticket request."""
 
