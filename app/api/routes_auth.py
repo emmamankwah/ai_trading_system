@@ -222,9 +222,11 @@ async def forgot_password(body: ForgotPasswordRequest, request: Request) -> Forg
 
 
 @router.post("/otp/verify", response_model=VerifyOtpResponse)
-def verify_otp(body: VerifyOtpRequest, request: Request, response: Response) -> VerifyOtpResponse:
+async def verify_otp(
+    body: VerifyOtpRequest, request: Request, response: Response
+) -> VerifyOtpResponse:
     auth_service: AuthService = request.app.state.auth_service
-    challenge, user, reset_token = auth_service.verify_otp(body.challenge_id, body.code)
+    challenge, user, reset_token = await auth_service.averify_otp(body.challenge_id, body.code)
     actor = user.username if user is not None else "anonymous"
     entity_id = user.user_id if user is not None else challenge.challenge_id
     request.app.state.audit_log.append(
@@ -236,7 +238,7 @@ def verify_otp(body: VerifyOtpRequest, request: Request, response: Response) -> 
         payload={"purpose": challenge.purpose},
     )
     if challenge.purpose == "signup" and user is not None:
-        session = auth_service.create_session(user)
+        session = await auth_service.acreate_session(user)
         _set_session_cookie(response, request, session.session_id)
         session_info = SessionInfoResponse(
             user_id=user.user_id,
@@ -261,30 +263,38 @@ def verify_otp(body: VerifyOtpRequest, request: Request, response: Response) -> 
 
 
 @router.post("/otp/resend", response_model=ResendOtpResponse)
-def resend_otp(body: ResendOtpRequest, request: Request) -> ResendOtpResponse:
+async def resend_otp(body: ResendOtpRequest, request: Request) -> ResendOtpResponse:
     auth_service: AuthService = request.app.state.auth_service
-    challenge, code = auth_service.resend_otp(body.challenge_id)
+    challenge, code, recipient_email = await auth_service.aresend_otp(body.challenge_id)
+    delivery_channel, preview = await _dispatch_otp(
+        request, code=code, recipient_email=recipient_email, purpose=challenge.purpose
+    )
     request.app.state.audit_log.append(
         actor_zone="api",
         actor_id="anonymous",
         event_type="auth.otp.resent",
         entity_type="auth",
         entity_id=challenge.challenge_id,
-        payload={"purpose": challenge.purpose, "masked_email": challenge.masked_email},
+        payload={
+            "purpose": challenge.purpose,
+            "masked_email": challenge.masked_email,
+            "delivery_channel": delivery_channel,
+        },
     )
     return ResendOtpResponse(
         challenge_id=challenge.challenge_id,
         masked_email=challenge.masked_email,
         expires_in_seconds=OTP_TTL_SECONDS,
         resend_cooldown_seconds=OTP_RESEND_COOLDOWN_SECONDS,
-        dev_otp_preview=_preview_otp(request, code),
+        delivery_channel=delivery_channel,
+        dev_otp_preview=preview,
     )
 
 
 @router.post("/reset-password", response_model=ResetPasswordResponse)
-def reset_password(body: ResetPasswordRequest, request: Request) -> ResetPasswordResponse:
+async def reset_password(body: ResetPasswordRequest, request: Request) -> ResetPasswordResponse:
     auth_service: AuthService = request.app.state.auth_service
-    user = auth_service.complete_password_reset(body.reset_token, body.new_password)
+    user = await auth_service.acomplete_password_reset(body.reset_token, body.new_password)
     request.app.state.audit_log.append(
         actor_zone="api",
         actor_id=user.username,
