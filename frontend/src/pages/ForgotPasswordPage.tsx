@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, AuthStepIndicator, FormField } from '@/components/auth';
+import { forgotPasswordRequest } from '@/lib/authApi';
 import { extractFieldErrors, forgotPasswordSchema } from '@/lib/authValidation';
+import type { OtpRouteState } from '@/types/auth';
 
 const RECOVERY_STEPS = ['Identify', 'Verify OTP', 'New Password'];
 
 export function ForgotPasswordPage() {
+  const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +25,18 @@ export function ForgotPasswordPage() {
     setFieldErrors({});
     setSubmitting(true);
     try {
-      // API call wired in next commit
+      const res = await forgotPasswordRequest({ identifier: parsed.data.identifier });
+      const state: OtpRouteState = {
+        challengeId: res.challenge_id,
+        purpose: 'password_reset',
+        maskedEmail: res.masked_email,
+        expiresInSeconds: res.expires_in_seconds,
+        resendCooldownSeconds: res.resend_cooldown_seconds,
+        devOtpPreview: res.dev_otp_preview,
+      };
+      navigate('/verify-otp', { state });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to start password recovery.');
     } finally {
       setSubmitting(false);
     }
