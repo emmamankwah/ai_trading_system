@@ -43,6 +43,7 @@ export interface SessionInfo {
   role: Role;
   session_expires_at_utc: UtcIso;
   reauth_valid_until_utc: UtcIso | null;
+  csrf_token?: string | null;
 }
 
 export interface Instrument {
