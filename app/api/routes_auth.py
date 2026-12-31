@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-
 from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from app.api.auth import (
     OTP_RESEND_COOLDOWN_SECONDS,

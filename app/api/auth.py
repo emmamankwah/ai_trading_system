@@ -697,7 +697,7 @@ class AuthService:
             if stored_user.email
             else f"{stored_user.username[:1]}***@local.demo"
         )
-        challenge = StoredOtpChallenge(
+        stored_challenge = StoredOtpChallenge(
             challenge_id=secrets.token_urlsafe(24),
             purpose="password_reset",
             username=stored_user.username,
@@ -707,8 +707,8 @@ class AuthService:
             resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
             is_decoy=False,
         )
-        await self._repo.create_otp_challenge(challenge)
-        return self._stored_to_otp(challenge), code, stored_user.email
+        await self._repo.create_otp_challenge(stored_challenge)
+        return self._stored_to_otp(stored_challenge), code, stored_user.email
 
     async def averify_otp(
         self, challenge_id: str, code: str
@@ -775,15 +775,17 @@ class AuthService:
             user = self._users.get(challenge.username) if challenge.username else None
             recipient = user.email if user is not None else None
             return challenge, code, recipient
-        challenge = await self._repo.get_otp_challenge(challenge_id)
-        if challenge is None or challenge.consumed:
+        stored_challenge = await self._repo.get_otp_challenge(challenge_id)
+        if stored_challenge is None or stored_challenge.consumed:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or already completed verification challenge",
             )
         now = datetime.now(UTC)
-        if now < challenge.resend_available_at_utc:
-            wait_sec = max(int((challenge.resend_available_at_utc - now).total_seconds()) + 1, 1)
+        if now < stored_challenge.resend_available_at_utc:
+            wait_sec = max(
+                int((stored_challenge.resend_available_at_utc - now).total_seconds()) + 1, 1
+            )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail=f"Please wait {wait_sec}s before requesting another code.",
@@ -795,11 +797,11 @@ class AuthService:
             expires_at_utc=now + timedelta(seconds=OTP_TTL_SECONDS),
             resend_available_at_utc=now + timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS),
         )
-        if challenge.is_decoy or not challenge.username:
-            return self._stored_to_otp(challenge), None, None
-        stored_user = await self._repo.get_user_by_username(challenge.username)
+        if stored_challenge.is_decoy or not stored_challenge.username:
+            return self._stored_to_otp(stored_challenge), None, None
+        stored_user = await self._repo.get_user_by_username(stored_challenge.username)
         recipient = stored_user.email if stored_user is not None else None
-        return self._stored_to_otp(challenge), new_code, recipient
+        return self._stored_to_otp(stored_challenge), new_code, recipient
 
     async def acomplete_password_reset(self, reset_token: str, new_password: str) -> UserRecord:
         if self._repo is None:

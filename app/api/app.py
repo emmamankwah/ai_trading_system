@@ -10,7 +10,6 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api.auth import AuthService, UserRecord, hash_password

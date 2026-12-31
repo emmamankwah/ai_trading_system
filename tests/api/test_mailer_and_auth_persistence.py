@@ -151,3 +151,139 @@ def test_signup_and_forgot_password_dispatch_via_smtp_and_hide_preview(tmp_path:
         },
     )
     assert err.status_code == 503
+
+
+class _InMemoryAuthRepo:
+    def __init__(self) -> None:
+        self.users: dict[str, StoredUser] = {}
+        self.sessions: dict[str, StoredSession] = {}
+        self.otps: dict[str, StoredOtpChallenge] = {}
+        self.resets: dict[str, tuple[str, datetime, bool]] = {}
+
+    async def upsert_user(self, user: StoredUser) -> None:
+        self.users[user.username] = user
+
+    async def create_user(self, user: StoredUser) -> None:
+        self.users[user.username] = user
+
+    async def get_user_by_username(self, username: str) -> StoredUser | None:
+        return self.users.get(username)
+
+    async def get_user_by_email(self, email: str) -> StoredUser | None:
+        lower = email.strip().lower()
+        return next(
+            (u for u in self.users.values() if u.email and u.email.lower() == lower),
+            None,
+        )
+
+    async def mark_user_verified(self, username: str) -> None:
+        if username in self.users:
+            self.users[username].is_verified = True
+
+    async def update_user_password(self, username: str, password_hash: str) -> None:
+        if username in self.users:
+            self.users[username].password_hash = password_hash
+
+    async def create_session(self, session: StoredSession) -> None:
+        self.sessions[session.session_id] = session
+
+    async def get_session(self, session_id: str) -> StoredSession | None:
+        return self.sessions.get(session_id)
+
+    async def revoke_session(self, session_id: str) -> None:
+        self.sessions.pop(session_id, None)
+
+    async def revoke_user_sessions(self, username: str) -> int:
+        ids = [sid for sid, s in self.sessions.items() if s.user.username == username]
+        for sid in ids:
+            self.sessions.pop(sid, None)
+        return len(ids)
+
+    async def set_stepup_reauth(self, session_id: str, valid_until_utc: datetime) -> None:
+        if session_id in self.sessions:
+            self.sessions[session_id].reauth_valid_until_utc = valid_until_utc
+
+    async def consume_stepup_reauth(self, session_id: str, now_utc: datetime) -> bool:
+        s = self.sessions.get(session_id)
+        if s is None or s.reauth_valid_until_utc is None:
+            return False
+        ok = now_utc <= s.reauth_valid_until_utc
+        s.reauth_valid_until_utc = None
+        return ok
+
+    async def create_otp_challenge(self, challenge: StoredOtpChallenge) -> None:
+        self.otps[challenge.challenge_id] = challenge
+
+    async def get_otp_challenge(self, challenge_id: str) -> StoredOtpChallenge | None:
+        return self.otps.get(challenge_id)
+
+    async def increment_otp_attempts(self, challenge_id: str) -> int:
+        self.otps[challenge_id].attempts += 1
+        return self.otps[challenge_id].attempts
+
+    async def consume_otp_challenge(self, challenge_id: str) -> None:
+        self.otps[challenge_id].consumed = True
+
+    async def rotate_otp_challenge(
+        self,
+        challenge_id: str,
+        *,
+        code_hash: str,
+        expires_at_utc: datetime,
+        resend_available_at_utc: datetime,
+    ) -> None:
+        c = self.otps[challenge_id]
+        c.code_hash = code_hash
+        c.attempts = 0
+        c.expires_at_utc = expires_at_utc
+        c.resend_available_at_utc = resend_available_at_utc
+
+    async def store_reset_token(
+        self, *, raw_token: str, username: str, expires_at_utc: datetime
+    ) -> None:
+        self.resets[raw_token] = (username, expires_at_utc, False)
+
+    async def consume_reset_token(self, raw_token: str, now_utc: datetime) -> str | None:
+        rec = self.resets.get(raw_token)
+        if rec is None or rec[2] or now_utc >= rec[1]:
+            return None
+        self.resets[raw_token] = (rec[0], rec[1], True)
+        return rec[0]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_auth_service_persists_across_simulated_restart() -> None:
+    repo = _InMemoryAuthRepo()
+    svc_before_restart = AuthService(repo=repo)
+    challenge, code, user, _ = await svc_before_restart.ainitiate_signup(
+        username="persist_user",
+        email="persist@gmail.com",
+        full_name="Persist User",
+        password="Persist!Pass1",
+        accepted_demo_terms=True,
+    )
+    assert user.is_verified is False
+
+    # Simulate FastAPI process restart with brand-new AuthService instance
+    svc_after_restart = AuthService(repo=repo)
+    _, verified_user, _ = await svc_after_restart.averify_otp(challenge.challenge_id, code)
+    assert verified_user is not None and verified_user.is_verified is True
+
+    authed = await svc_after_restart.aauthenticate("persist@gmail.com", "Persist!Pass1")
+    assert authed is not None and authed.username == "persist_user"
+    session = await svc_after_restart.acreate_session(authed)
+
+    # Second restart still preserves the active session
+    svc_third = AuthService(repo=repo)
+    loaded = await svc_third.aget_session(session.session_id)
+    assert loaded is not None and loaded.user.username == "persist_user"
+
+    # Reset password revokes prior session across restarts
+    fp_challenge, fp_code, _ = await svc_third.ainitiate_password_reset("persist_user")
+    assert fp_code is not None
+    _, _, reset_tok = await svc_third.averify_otp(fp_challenge.challenge_id, fp_code)
+    assert reset_tok is not None
+    await svc_third.acomplete_password_reset(reset_tok, "NewPersist!Pass9")
+    assert await svc_third.aget_session(session.session_id) is None
+    assert await svc_third.aauthenticate("persist_user", "NewPersist!Pass9") is not None
