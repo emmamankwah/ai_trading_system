@@ -829,11 +829,11 @@ class AuthService:
         return self._stored_to_user(stored_user)
 
 
-def get_current_session(request: Request) -> SessionRecord:
+async def get_current_session(request: Request) -> SessionRecord:
     """FastAPI dependency returning authenticated SessionRecord or 401."""
     auth_service: AuthService = request.app.state.auth_service
     session_id = request.cookies.get(SESSION_COOKIE_NAME)
-    session = auth_service.get_session(session_id)
+    session = await auth_service.aget_session(session_id)
     if session is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
