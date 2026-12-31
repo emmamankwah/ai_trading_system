@@ -88,3 +88,24 @@ export const resetPasswordSchema = z
   });
 
 export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
+export const otpCodeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Enter the complete 6-digit verification code'),
+});
+
+export type OtpCodeFormValues = z.infer<typeof otpCodeSchema>;
+
+export function sanitizeOtpDigits(raw: string, length = 6): string {
+  return raw.replace(/\D/g, '').slice(0, length);
+}
+
+export function extractFieldErrors(error: z.ZodError): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const issue of error.issues) {
+    const key = String(issue.path[0] ?? 'form');
+    if (!map[key]) {
+      map[key] = issue.message;
+    }
+  }
+  return map;
+}
