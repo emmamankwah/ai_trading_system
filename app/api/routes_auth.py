@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
+from typing import Literal
+
 from app.api.auth import (
     OTP_RESEND_COOLDOWN_SECONDS,
     OTP_TTL_SECONDS,
@@ -13,6 +15,7 @@ from app.api.auth import (
     get_current_session,
     require_csrf,
 )
+from app.api.mailer import MailDeliveryError, MailPurpose, OtpMailer
 from app.domain.api_models import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
@@ -48,15 +51,15 @@ def _set_session_cookie(response: Response, request: Request, session_id: str) -
 
 
 @router.post("/login", response_model=SessionInfoResponse)
-def login(body: LoginRequest, request: Request, response: Response) -> SessionInfoResponse:
+async def login(body: LoginRequest, request: Request, response: Response) -> SessionInfoResponse:
     auth_service: AuthService = request.app.state.auth_service
-    user = auth_service.authenticate(body.username, body.password)
+    user = await auth_service.aauthenticate(body.username, body.password)
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password",
         )
-    session = auth_service.create_session(user)
+    session = await auth_service.acreate_session(user)
     _set_session_cookie(response, request, session.session_id)
     return SessionInfoResponse(
         user_id=user.user_id,
@@ -81,25 +84,25 @@ def me(session: SessionRecord = Depends(get_current_session)) -> SessionInfoResp
 
 
 @router.post("/logout")
-def logout(
+async def logout(
     request: Request,
     response: Response,
     session: SessionRecord = Depends(require_csrf),  # noqa: B008
 ) -> dict[str, str]:
     auth_service: AuthService = request.app.state.auth_service
-    auth_service.revoke_session(session.session_id)
+    await auth_service.arevoke_session(session.session_id)
     response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 
 
 @router.post("/reauth", response_model=SessionInfoResponse)
-def reauth(
+async def reauth(
     body: ReauthRequest,
     request: Request,
     session: SessionRecord = Depends(require_csrf),  # noqa: B008
 ) -> SessionInfoResponse:
     auth_service: AuthService = request.app.state.auth_service
-    valid_until = auth_service.grant_stepup_reauth(session, body.password)
+    valid_until = await auth_service.agrant_stepup_reauth(session, body.password)
     return SessionInfoResponse(
         user_id=session.user.user_id,
         username=session.user.username,
