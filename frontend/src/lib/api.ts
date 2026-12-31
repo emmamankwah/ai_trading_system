@@ -115,7 +115,18 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
     );
   }
 
-  if (res.status === 404 || res.status === 501 || res.status === 502 || res.status === 503) {
+  if (res.status === 404 || res.status === 501 || res.status === 502) {
+    throw new BackendNotImplementedError(
+      `Endpoint ${path} not yet implemented (${opts.producerPhase ?? 'Phase 6'})`,
+      opts.producerPhase ?? 'Phase 6',
+    );
+  }
+
+  if (res.status === 503) {
+    const parsed = await parseApiErrorPayload(res);
+    if (parsed.hasStructuredBody) {
+      throw new HttpApiError(res.status, parsed.code, parsed.message, parsed.requestId);
+    }
     throw new BackendNotImplementedError(
       `Endpoint ${path} not yet implemented (${opts.producerPhase ?? 'Phase 6'})`,
       opts.producerPhase ?? 'Phase 6',
