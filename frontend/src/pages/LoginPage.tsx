@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthAlert, AuthShell, FormField, PasswordInput } from '@/components/auth';
 import { loginRequest } from '@/lib/authApi';
+import { readRememberedUsername, saveRememberedUsername } from '@/lib/authFlowState';
 import { extractFieldErrors, loginSchema } from '@/lib/authValidation';
 
 export function LoginPage() {
   const navigate = useNavigate();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => readRememberedUsername());
+  const [rememberUsername, setRememberUsername] = useState(() => Boolean(readRememberedUsername()));
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -25,6 +27,7 @@ export function LoginPage() {
     const pwd = parsed.data.password;
     setPassword('');
     try {
+      saveRememberedUsername(rememberUsername ? parsed.data.username : null);
       await loginRequest({ username: parsed.data.username, password: pwd });
       navigate('/overview');
     } catch (err) {
@@ -42,7 +45,12 @@ export function LoginPage() {
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && <AuthAlert tone="error" message={error} />}
 
-        <FormField id="login-username" label="Username or Email" required>
+        <FormField
+          id="login-username"
+          label="Username or Email"
+          error={fieldErrors.username}
+          required
+        >
           <input
             id="login-username"
             type="text"
@@ -50,7 +58,14 @@ export function LoginPage() {
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
-            className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] hover:border-[#3B495F] focus:border-[#58A6FF]"
+            placeholder="operator or name@example.com"
+            aria-invalid={Boolean(fieldErrors.username) || undefined}
+            aria-describedby={fieldErrors.username ? 'login-username-error' : undefined}
+            className={`w-full rounded-md border bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] placeholder:text-[#7D8A99]/70 transition-colors ${
+              fieldErrors.username
+                ? 'border-[#F85149] focus:border-[#F85149]'
+                : 'border-[#2A3444] hover:border-[#3B495F] focus:border-[#58A6FF]'
+            }`}
           />
         </FormField>
 
@@ -66,6 +81,16 @@ export function LoginPage() {
             required
           />
         </FormField>
+
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-[#9AA7B4]">
+          <input
+            type="checkbox"
+            checked={rememberUsername}
+            onChange={(e) => setRememberUsername(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-[#2A3444] bg-[#0B0F14] accent-[#58A6FF]"
+          />
+          Remember username on this device (never stores passwords)
+        </label>
 
         <button
           type="submit"
