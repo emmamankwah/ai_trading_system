@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -52,3 +53,41 @@ class TechnicalSnapshotDTO(BaseModel):
     market_condition: str | None = None
     checklist: list[TechnicalChecklistItem] = Field(default_factory=list)
     sr_zones: list[SupportResistanceZone] = Field(default_factory=list)
+
+
+class ModelMetadataDTO(BaseModel):
+    """Immutable metadata describing a verified pure-NumPy ML model artifact."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    model_name: str
+    model_version: str
+    algorithm: str = "l2_softmax_numpy"
+    feature_names: list[str]
+    train_start_utc: datetime
+    train_end_utc: datetime
+    label_horizon_bars: int = Field(ge=1)
+    label_threshold_bps: Decimal = Field(ge=0)
+    oos_accuracy: Decimal = Field(ge=0, le=1)
+    oos_macro_f1: Decimal = Field(ge=0, le=1)
+    oos_log_loss: Decimal = Field(ge=0)
+    artifact_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    status: Literal["CANDIDATE", "APPROVED_DEMO", "RETIRED"] = "CANDIDATE"
+
+
+class MLPredictionDTO(BaseModel):
+    """Immutable supervised ML directional prediction for a symbol/timeframe."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str = Field(pattern=r"^[A-Z]{6}$")
+    timeframe: Timeframe
+    model_name: str
+    model_version: str
+    predicted_class: Literal["BULLISH", "BEARISH", "NEUTRAL"]
+    probabilities: dict[str, Decimal] = Field(default_factory=dict)
+    confidence: Decimal = Field(ge=0, le=1)
+    feature_count: int = Field(ge=0)
+    drift_detected: bool = False
+    status: Literal["ok", "insufficient_data", "model_unavailable", "drifted"]
+    predicted_at_utc: datetime
