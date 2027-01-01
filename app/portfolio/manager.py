@@ -125,6 +125,20 @@ class PortfolioManager:
     def list_closed_trades(self, limit: int = 50) -> list[ClosedTradeDTO]:
         return list(reversed(self._closed))[:limit]
 
+    def summary_metrics(self, *, now_utc: datetime | None = None) -> dict[str, str]:
+        snap = self.snapshot(now_utc=now_utc)
+        net_realized = sum((t.net_pnl for t in self._closed), Decimal("0.00"))
+        return {
+            "balance": str(snap.balance.quantize(Decimal("0.01"))),
+            "equity": str(snap.equity.quantize(Decimal("0.01"))),
+            "net_realized_pnl": str(net_realized.quantize(Decimal("0.01"))),
+            "daily_dd_pct": str(snap.daily_dd_pct.quantize(Decimal("0.0001"))),
+            "weekly_dd_pct": str(snap.weekly_dd_pct.quantize(Decimal("0.0001"))),
+            "max_dd_pct": str(snap.max_dd_pct.quantize(Decimal("0.0001"))),
+            "open_positions_count": str(snap.open_positions_count),
+            "closed_trades_count": str(len(self._closed)),
+        }
+
     def snapshot(self, *, now_utc: datetime | None = None) -> PortfolioSnapshotDTO:
         ts = (now_utc or datetime.now(UTC)).astimezone(UTC)
         floating = sum((p.unrealized_pnl for p in self._positions.values()), Decimal("0"))
