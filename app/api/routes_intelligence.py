@@ -6,7 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
-from app.domain.api_models import IntelligenceStatusDTO
+from app.domain.api_models import IntelligenceStatusDTO, LlmBudgetStatusDTO, LlmUsageSummaryDTO
 from app.domain.strategy import HybridSignalDTO
 from app.execution.pipeline import AIEngineCoordinator
 
@@ -55,4 +55,18 @@ def get_intelligence_status(request: Request) -> IntelligenceStatusDTO:
         ml_status=ml_status,  # type: ignore[arg-type]
         signals_count=coord.signals.count,
         pending_approvals_count=len(coord.approvals.list_active()),
+    )
+
+
+@router.get("/telemetry/llm/budget-status", response_model=LlmBudgetStatusDTO)
+def get_llm_budget_status(request: Request) -> LlmBudgetStatusDTO:
+    coord: AIEngineCoordinator = request.app.state.ai_coordinator
+    return coord.llm_gateway.budget_status()
+
+
+@router.get("/telemetry/llm/summary", response_model=LlmUsageSummaryDTO)
+def get_llm_usage_summary(request: Request) -> LlmUsageSummaryDTO:
+    coord: AIEngineCoordinator = request.app.state.ai_coordinator
+    return coord.llm_gateway.usage_summary(
+        tier0_template_explanations=coord.explainer.generated_count
     )
