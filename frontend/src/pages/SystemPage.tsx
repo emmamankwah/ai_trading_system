@@ -1,14 +1,25 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { Check, Lock, X } from 'lucide-react';
+import { AlertsFeedPanel } from '@/components/system/AlertsFeedPanel';
+import { ReconciliationStatusCard } from '@/components/system/ReconciliationStatusCard';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { HealthBadge } from '@/components/StatusBadge';
-import { useAlerts, useAuditEvents, useSystemHealth } from '@/hooks/useDashboardData';
+import {
+  useAlerts,
+  useAuditEvents,
+  useSessionMe,
+  useSystemHealth,
+} from '@/hooks/useDashboardData';
+import { useAckAlertMutation } from '@/hooks/useTradingMutations';
 import { formatUtcShort } from '@/lib/decimal';
 
 export function SystemPage() {
   const health = useSystemHealth();
   const alerts = useAlerts();
   const audit = useAuditEvents(null);
+  const session = useSessionMe();
+  const ackAlert = useAckAlertMutation();
+  const isOperator = session.data?.role === 'operator';
 
   return (
     <div className="space-y-5">
@@ -87,6 +98,8 @@ export function SystemPage() {
         </section>
       </div>
 
+      <ReconciliationStatusCard reconciliation={health.data?.reconciliation} />
+
       <Tabs.Root defaultValue="health" className="space-y-4">
         <Tabs.List className="flex gap-2 border-b border-[#2A3444] pb-2">
           <Tabs.Trigger
@@ -147,7 +160,14 @@ export function SystemPage() {
 
         <Tabs.Content value="alerts">
           <QueryPanelState isLoading={alerts.isLoading} error={alerts.error} title="Alerts" />
-          {alerts.data && alerts.data.length === 0 && <EmptyStateCard message="No alerts" />}
+          {alerts.data && (
+            <AlertsFeedPanel
+              alerts={alerts.data}
+              canAck={isOperator}
+              isSubmitting={ackAlert.isPending}
+              onAck={(id) => ackAlert.mutate(id)}
+            />
+          )}
         </Tabs.Content>
 
         <Tabs.Content value="audit">
