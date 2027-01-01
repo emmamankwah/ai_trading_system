@@ -7,8 +7,12 @@ import type {
   Candle,
   ClosedTrade,
   HitlApproval,
+  HybridSignal,
   Instrument,
+  IntelligenceStatus,
   KillSwitchStatus,
+  LlmBudgetStatus,
+  LlmUsageSummary,
   Order,
   PortfolioSnapshot,
   Position,
@@ -231,6 +235,65 @@ export function useCalendarEvents() {
     queryFn: () =>
       apiFetch<CalendarEvent[]>('/api/v1/calendar/events', { producerPhase: 'Phase 2' }),
     staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useSignals(limit = 50) {
+  return useQuery({
+    queryKey: ['intelligence', 'signals', limit],
+    queryFn: () =>
+      apiFetch<{ items: HybridSignal[]; next_cursor: string | null }>(
+        `/api/v1/signals?limit=${limit}`,
+        { producerPhase: 'Phase 5' },
+      ),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    retry: false,
+  });
+}
+
+export function useSignalDetail(correlationId: string | null) {
+  return useQuery({
+    queryKey: ['intelligence', 'signal', correlationId],
+    queryFn: () =>
+      apiFetch<HybridSignal>(`/api/v1/signals/${encodeURIComponent(correlationId ?? '')}`, {
+        producerPhase: 'Phase 5',
+      }),
+    enabled: Boolean(correlationId),
+    retry: false,
+  });
+}
+
+export function useIntelligenceStatus() {
+  return useQuery({
+    queryKey: ['intelligence', 'status'],
+    queryFn: () =>
+      apiFetch<IntelligenceStatus>('/api/v1/intelligence/status', { producerPhase: 'Phase 5' }),
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+}
+
+export function useLlmBudgetStatus() {
+  return useQuery({
+    queryKey: ['telemetry', 'llm', 'budget'],
+    queryFn: () =>
+      apiFetch<LlmBudgetStatus>('/api/v1/telemetry/llm/budget-status', {
+        producerPhase: 'Phase 5',
+      }),
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useLlmUsageSummary() {
+  return useQuery({
+    queryKey: ['telemetry', 'llm', 'summary'],
+    queryFn: () =>
+      apiFetch<LlmUsageSummary>('/api/v1/telemetry/llm/summary', { producerPhase: 'Phase 5' }),
+    staleTime: 30_000,
     retry: false,
   });
 }
