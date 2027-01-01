@@ -49,3 +49,16 @@ def test_preflight_reflects_live_reconciliation_mismatch(tmp_path: Path) -> None
     checks = {c.id: c.passed for c in pf.checks}
     assert checks["ZERO_UNRECONCILED"] is False
     assert checks["FEEDS_FRESH"] is False
+
+
+def test_create_app_demo_mt5_falls_back_cleanly_when_gateway_offline(tmp_path: Path) -> None:
+    app = create_app(
+        settings=ApiControlSettings(
+            execution_mode=ExecutionMode.DEMO_MT5,
+            mt5_gateway_url="http://127.0.0.1:18999",
+            mt5_ipc_auth_token=SecretStr("ipc-token-offline"),
+            kill_switch_sentinel_path=tmp_path / "KILL_SWITCH.LOCK",
+        )
+    )
+    assert isinstance(app.state.execution_adapter, MT5DemoAdapter)
+    assert app.state.risk_engine._account_login == "DEMO_MT5"

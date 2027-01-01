@@ -8,6 +8,7 @@
 #>
 param(
     [switch]$EnableMt5Feed,
+    [switch]$EnableMt5DemoExecution,
     [switch]$EnableCalendarFeed
 )
 
@@ -49,6 +50,31 @@ if (-not $env:API_OPERATOR_PASSWORD_HASH) {
     } finally {
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
     }
+}
+
+if ($EnableMt5DemoExecution) {
+    if (-not (Test-Path '.env.risk.local')) {
+        throw 'Missing .env.risk.local. Run: .\.venv\Scripts\python.exe -m scripts.provision_mt5_ipc_keys'
+    }
+    $riskKv = @{}
+    Get-Content '.env.risk.local' | ForEach-Object {
+        $line = $_.Trim()
+        if (-not $line -or $line.StartsWith('#')) { return }
+        $idx = $line.IndexOf('=')
+        if ($idx -lt 1) { return }
+        $riskKv[$line.Substring(0, $idx).Trim()] = $line.Substring($idx + 1).Trim()
+    }
+    if (-not $riskKv['RISK_SIGNING_PRIVATE_KEY_B64'] -or -not $riskKv['MT5_IPC_AUTH_TOKEN']) {
+        throw 'Incomplete .env.risk.local. Re-run: .\.venv\Scripts\python.exe -m scripts.provision_mt5_ipc_keys'
+    }
+    $env:API_EXECUTION_MODE = 'demo_mt5'
+    $env:API_RISK_SIGNING_PRIVATE_KEY_B64 = $riskKv['RISK_SIGNING_PRIVATE_KEY_B64']
+    $env:API_MT5_IPC_AUTH_TOKEN = $riskKv['MT5_IPC_AUTH_TOKEN']
+    if ($riskKv['MT5_GATEWAY_URL']) {
+        $env:API_MT5_GATEWAY_URL = $riskKv['MT5_GATEWAY_URL']
+    }
+    $EnableMt5Feed = $true
+    Write-Host 'DEMO_MT5 execution mode ENABLED via authenticated loopback IPC (values hidden).'
 }
 
 if ($EnableMt5Feed) {

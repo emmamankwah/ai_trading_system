@@ -185,11 +185,23 @@ def create_app(
     if cfg.risk_signing_private_key_b64 is not None:
         raw_priv = base64.b64decode(cfg.risk_signing_private_key_b64.get_secret_value())
         signing_key = Ed25519PrivateKey.from_private_bytes(raw_priv)
-    account_login = (
-        cfg.mt5_account_login
-        if cfg.mt5_account_login
-        else ("DEMO_MT5" if cfg.execution_mode == ExecutionMode.DEMO_MT5 else "PAPER_SIM")
-    )
+    mt5_adapter: MT5DemoAdapter | None = None
+    if cfg.execution_mode == ExecutionMode.DEMO_MT5 and cfg.mt5_ipc_auth_token is not None:
+        mt5_adapter = MT5DemoAdapter(
+            gateway_url=cfg.mt5_gateway_url,
+            ipc_auth_token=cfg.mt5_ipc_auth_token.get_secret_value(),
+            timeout_seconds=3.0,
+        )
+    account_login = cfg.mt5_account_login
+    if not account_login and mt5_adapter is not None:
+        try:
+            acct = mt5_adapter.get_account()
+            if acct.get("account_login") is not None:
+                account_login = str(acct["account_login"])
+        except Exception:
+            account_login = None
+    if not account_login:
+        account_login = "DEMO_MT5" if cfg.execution_mode == ExecutionMode.DEMO_MT5 else "PAPER_SIM"
     risk_engine = DeterministicRiskEngine(
         policy=risk_policy,
         kill_switch=ks,
@@ -203,12 +215,7 @@ def create_app(
         kill_switch=ks,
     )
     app.state.paper_sim = paper_sim
-    exec_adapter: ExecutionAdapter = paper_sim
-    if cfg.execution_mode == ExecutionMode.DEMO_MT5 and cfg.mt5_ipc_auth_token is not None:
-        exec_adapter = MT5DemoAdapter(
-            gateway_url=cfg.mt5_gateway_url,
-            ipc_auth_token=cfg.mt5_ipc_auth_token.get_secret_value(),
-        )
+    exec_adapter: ExecutionAdapter = mt5_adapter if mt5_adapter is not None else paper_sim
     app.state.execution_adapter = exec_adapter
     portfolio_manager = PortfolioManager(execution_mode=cfg.execution_mode)
     app.state.portfolio_manager = portfolio_manager
