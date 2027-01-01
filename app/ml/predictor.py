@@ -17,7 +17,8 @@ from app.ml.registry import ModelArtifact
 
 
 class _DriftReportLike(Protocol):
-    drifted: bool
+    @property
+    def drifted(self) -> bool: ...
 
 
 class _DriftMonitorLike(Protocol):
