@@ -12,9 +12,12 @@ from services.mt5_gateway.demo_guard import (
 )
 from services.mt5_gateway.protocol import (
     TRADE_RETCODE_DONE,
+    BrokerAccountFinancials,
     BrokerBar,
+    BrokerDeal,
     BrokerOrderResult,
     BrokerPosition,
+    BrokerSymbolSpec,
     BrokerTick,
 )
 
@@ -43,8 +46,12 @@ class FakeMT5Client:
         self.initialized = False
         self.shutdown_called = False
         self.positions: list[BrokerPosition] = []
+        self.deals: list[BrokerDeal] = []
         self.sent_orders: list[dict[str, object]] = []
         self._next_ticket = 1000
+        self.balance = Decimal("10000.00")
+        self.equity = Decimal("10000.00")
+        self.leverage = 30
 
     def initialize(self) -> bool:
         self.initialized = True
@@ -57,8 +64,37 @@ class FakeMT5Client:
     def get_account_snapshot(self) -> AccountSnapshot:
         return self.account
 
+    def get_account_financials(self) -> BrokerAccountFinancials:
+        return BrokerAccountFinancials(
+            balance=self.balance,
+            equity=self.equity,
+            margin=Decimal("0.00"),
+            free_margin=self.equity,
+            margin_level=None,
+            currency=self.account.currency,
+            leverage=self.leverage,
+        )
+
+    def get_symbol_spec(self, symbol: str) -> BrokerSymbolSpec | None:
+        if symbol not in {"EURUSD", "GBPUSD", "USDJPY"}:
+            return None
+        digits = 3 if symbol == "USDJPY" else 5
+        return BrokerSymbolSpec(
+            symbol=symbol,
+            point=Decimal("10") ** (-digits),
+            digits=digits,
+            contract_size=Decimal("100000"),
+            volume_min=Decimal("0.01"),
+            volume_max=Decimal("10.00"),
+            volume_step=Decimal("0.01"),
+            stops_level=20,
+        )
+
     def list_positions(self) -> list[BrokerPosition]:
         return list(self.positions)
+
+    def list_recent_deals(self, since_utc: datetime) -> list[BrokerDeal]:
+        return [d for d in self.deals if d.time_utc >= since_utc]
 
     def get_tick(self, symbol: str) -> BrokerTick | None:
         base_prices = {
@@ -174,4 +210,44 @@ class FakeMT5Client:
             deal_ticket=None,
             fill_price=None,
             comment=f"REJECTED_{self.simulate_retcode}",
+        )
+
+    def close_position(
+        self,
+        *,
+        ticket: str,
+        symbol: str,
+        side: str,
+        volume_lots: Decimal,
+        price: Decimal,
+        magic: int,
+        comment: str,
+    ) -> BrokerOrderResult:
+        del magic, comment
+        if self.simulate_timeout:
+            raise TimeoutError("Simulated MT5 IPC timeout mid-close")
+        self.positions = [p for p in self.positions if p.ticket != ticket]
+        self._next_ticket += 1
+        deal_ticket = f"D{self._next_ticket}"
+        self.deals.append(
+            BrokerDeal(
+                deal_ticket=deal_ticket,
+                order_ticket=str(self._next_ticket),
+                position_ticket=ticket,
+                symbol=symbol,
+                side=side,
+                volume_lots=volume_lots,
+                price=price,
+                profit=Decimal("0.00"),
+                commission=Decimal("0.00"),
+                swap=Decimal("0.00"),
+                time_utc=datetime.now(UTC),
+            )
+        )
+        return BrokerOrderResult(
+            retcode=TRADE_RETCODE_DONE,
+            order_ticket=str(self._next_ticket),
+            deal_ticket=deal_ticket,
+            fill_price=price,
+            comment="CLOSED",
         )
