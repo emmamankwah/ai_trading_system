@@ -13,7 +13,9 @@ from app.portfolio.manager import PortfolioManager
 
 @pytest.mark.unit
 def test_portfolio_ny_daily_and_weekly_anchor_rollovers() -> None:
-    pm = PortfolioManager(initial_balance=Decimal("10000.00"), execution_mode=ExecutionMode.PAPER_SIM)
+    pm = PortfolioManager(
+        initial_balance=Decimal("10000.00"), execution_mode=ExecutionMode.PAPER_SIM
+    )
     # Monday 15:00 UTC (11:00 NY EDT)
     mon = datetime(2026, 10, 5, 15, 0, tzinfo=UTC)
     pm.roll_anchors_if_needed(mon)
