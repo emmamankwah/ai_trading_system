@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -18,6 +19,7 @@ from app.api.mailer import OtpMailer, create_otp_mailer
 from app.api.routes_auth import router as auth_router
 from app.api.routes_intelligence import router as intelligence_router
 from app.api.routes_market import router as market_router
+from app.api.routes_reports import router as reports_router
 from app.api.routes_safety import router as safety_router
 from app.api.routes_system import router as system_router
 from app.api.routes_trading import router as trading_router
@@ -34,10 +36,13 @@ from app.execution.order_manager import OrderManager
 from app.execution.paper_sim import PaperSimulatorAdapter
 from app.execution.pipeline import AIEngineCoordinator
 from app.execution.position_monitor import PaperPositionMonitor
+from app.execution.report_store import TradeReportStore
 from app.market_data.calendar import EconomicCalendarGuard
 from app.market_data.calendar_feed import CalendarFeedWorker
 from app.market_data.mt5_feed import MT5MarketFeedWorker
 from app.market_data.store import MarketDataStore
+from app.monitoring.alerts import AlertManager
+from app.monitoring.reconciliation import ReconciliationService
 from app.portfolio.manager import PortfolioManager
 from app.risk.engine import DeterministicRiskEngine
 from app.risk.kill_switch import KillSwitchController, PreflightContext
@@ -222,6 +227,15 @@ def create_app(
     app.state.ta_service = ta_service
     app.state.position_monitor = position_monitor
     app.state.ai_coordinator = ai_coordinator
+    alert_manager = AlertManager()
+    reconciliation_service = ReconciliationService()
+    trade_report_store = TradeReportStore()
+    default_report_path = Path("data/reports/first_trade_telemetry.json")
+    if default_report_path.exists():
+        trade_report_store.load_json_file(default_report_path)
+    app.state.alert_manager = alert_manager
+    app.state.reconciliation_service = reconciliation_service
+    app.state.trade_report_store = trade_report_store
 
     def _preflight_ctx() -> PreflightContext:
         pf = portfolio_manager.snapshot()
@@ -274,6 +288,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(intelligence_router)
     app.include_router(market_router)
+    app.include_router(reports_router)
     app.include_router(trading_router)
     app.include_router(system_router)
     app.include_router(safety_router)
