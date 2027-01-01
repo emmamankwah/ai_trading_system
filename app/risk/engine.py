@@ -331,6 +331,54 @@ class DeterministicRiskEngine:
                 f"<{self._policy.max_open_positions}",
             )
 
+        # Gate 8: Sliding-window rate limits (min/hr/day) and post-SL symbol cooldown
+        one_min_ago = now - timedelta(minutes=1)
+        one_hr_ago = now - timedelta(hours=1)
+        one_day_ago = now - timedelta(days=1)
+        self._approved_timestamps = [t for t in self._approved_timestamps if t >= one_day_ago]
+        in_min = sum(1 for t in self._approved_timestamps if t >= one_min_ago)
+        in_hr = sum(1 for t in self._approved_timestamps if t >= one_hr_ago)
+        in_day = len(self._approved_timestamps)
+        last_sl = self._sl_hits.get(proposal.symbol)
+        cooldown_active = (
+            last_sl is not None
+            and (now - last_sl) < timedelta(minutes=self._policy.post_sl_symbol_cooldown_minutes)
+        )
+        if cooldown_active:
+            fail(
+                8,
+                "Post-SL Cooldown",
+                "SYMBOL_COOLDOWN_ACTIVE",
+                "active",
+                f">={self._policy.post_sl_symbol_cooldown_minutes}m",
+            )
+        elif in_min >= self._policy.max_orders_per_min:
+            fail(
+                8,
+                "Rate Limit (1m)",
+                "RATE_LIMIT_EXCEEDED",
+                f"{in_min}/min",
+                f"<{self._policy.max_orders_per_min}/min",
+            )
+        elif in_hr >= self._policy.max_orders_per_hour:
+            fail(
+                8,
+                "Rate Limit (1h)",
+                "RATE_LIMIT_EXCEEDED",
+                f"{in_hr}/hr",
+                f"<{self._policy.max_orders_per_hour}/hr",
+            )
+        elif in_day >= self._policy.max_orders_per_day:
+            fail(
+                8,
+                "Rate Limit (24h)",
+                "RATE_LIMIT_EXCEEDED",
+                f"{in_day}/day",
+                f"<{self._policy.max_orders_per_day}/day",
+            )
+        else:
+            ok(8, "Rate Limits & Cooldown", f"{in_min}/m {in_hr}/h {in_day}/d", "within limits")
+
         if rejections or approved_lots is None:
             decision = RiskDecisionDTO(
                 proposal_id=proposal.proposal_id,
@@ -350,6 +398,7 @@ class DeterministicRiskEngine:
 
         # Gate 9: Record idempotency key & mint 5s Ed25519 RiskApprovalToken
         self._seen_keys.add(proposal.idempotency_key)
+        self._approved_timestamps.append(now)
         decision = RiskDecisionDTO(
             proposal_id=proposal.proposal_id,
             evaluation_id=evaluation.evaluation_id,
