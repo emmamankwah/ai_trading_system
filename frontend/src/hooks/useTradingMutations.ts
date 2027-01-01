@@ -46,3 +46,17 @@ export function useClosePositionMutation() {
     },
   });
 }
+
+export function useAckAlertMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (alertId: string) =>
+      apiFetch<unknown>(`/api/v1/alerts/${encodeURIComponent(alertId)}/ack`, {
+        method: 'POST',
+        producerPhase: 'Phase 1',
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['alerts'] });
+    },
+  });
+}
