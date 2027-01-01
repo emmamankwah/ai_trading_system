@@ -1,9 +1,13 @@
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
-import { useClosedTrades } from '@/hooks/useDashboardData';
+import { TradeReportCard } from '@/components/reports';
+import { useClosedTrades, useLatestTradeReport } from '@/hooks/useDashboardData';
 
 export function AnalyticsPage() {
   const history = useClosedTrades();
-  const hasTrades = Boolean(history.data && history.data.items.length > 0);
+  const latestReport = useLatestTradeReport();
+  const hasTrades = Boolean(
+    (history.data && history.data.items.length > 0) || latestReport.data,
+  );
 
   return (
     <div className="space-y-5">
@@ -40,7 +44,18 @@ export function AnalyticsPage() {
             <p className="mt-1 text-xs text-[#9AA7B4]">
               Prediction accuracy ≠ trading profitability.
             </p>
+            {latestReport.data?.ai_trace.ml_prediction && (
+              <p className="mt-2 font-mono-num text-xs text-[#58A6FF]">
+                Latest ML: {latestReport.data.ai_trace.ml_prediction.predicted_class} (conf{' '}
+                {latestReport.data.ai_trace.ml_prediction.confidence})
+              </p>
+            )}
           </section>
+          {latestReport.data && (
+            <div className="lg:col-span-2">
+              <TradeReportCard report={latestReport.data} />
+            </div>
+          )}
         </div>
       )}
     </div>
