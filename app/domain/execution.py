@@ -40,6 +40,7 @@ class OrderFill(BaseModel):
     order_id: UUID
     execution_mode: ExecutionMode
     broker_deal_ticket: str
+    broker_position_ticket: str | None = None
     fill_price: Decimal = Field(gt=0)
     fill_lot: Decimal = Field(gt=0)
     commission: Decimal = Decimal("0")

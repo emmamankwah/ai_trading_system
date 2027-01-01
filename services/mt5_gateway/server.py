@@ -27,6 +27,8 @@ from services.mt5_gateway.protocol import (
     BrokerAccountFinancials,
     BrokerBar,
     BrokerDeal,
+    BrokerPosition,
+    BrokerSymbolSpec,
     BrokerTick,
     MT5ClientProtocol,
 )
@@ -103,6 +105,30 @@ class MT5DemoGateway:
         if not self._started:
             raise DemoGuardError("MT5DemoGateway is not started")
         return self._bridge.run(lambda: self._client.list_recent_deals(since_utc))
+
+    def list_positions(self) -> list[BrokerPosition]:
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            raise DemoGuardError(f"DemoGuard failed: {'; '.join(guard_report.failure_reasons)}")
+        return self._bridge.run(self._client.list_positions)
+
+    def get_symbol_spec(self, symbol: str) -> BrokerSymbolSpec | None:
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            raise DemoGuardError(f"DemoGuard failed: {'; '.join(guard_report.failure_reasons)}")
+        return self._bridge.run(lambda: self._client.get_symbol_spec(symbol))
 
     def close_position_ticket(
         self,
@@ -316,6 +342,7 @@ class MT5DemoGateway:
                 order_id=request.order_id,
                 execution_mode=ExecutionMode.DEMO_MT5,
                 broker_deal_ticket=result.deal_ticket,
+                broker_position_ticket=result.position_ticket or result.order_ticket,
                 fill_price=result.fill_price,
                 fill_lot=request.volume_lots,
                 filled_at_utc=now,
@@ -449,6 +476,78 @@ def create_gateway_app(
                 "margin_level": str(fin.margin_level) if fin.margin_level is not None else None,
                 "currency": fin.currency,
                 "leverage": fin.leverage,
+                "account_login": fin.account_login,
+            }
+
+        @app.get("/v1/positions")
+        def get_positions(
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> list[dict[str, object]]:
+            _require_ipc_auth(x_gateway_auth)
+            positions = gateway.list_positions()
+            return [
+                {
+                    "ticket": p.ticket,
+                    "symbol": p.symbol,
+                    "side": p.side,
+                    "volume_lots": str(p.volume_lots),
+                    "entry_price": str(p.entry_price),
+                }
+                for p in positions
+            ]
+
+        @app.get("/v1/deals")
+        def get_deals(
+            since_utc: str | None = Query(default=None),
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> list[dict[str, object]]:
+            from datetime import timedelta
+
+            _require_ipc_auth(x_gateway_auth)
+            cutoff = (
+                datetime.fromisoformat(since_utc).astimezone(UTC)
+                if since_utc
+                else datetime.now(UTC) - timedelta(hours=24)
+            )
+            deals = gateway.list_recent_deals(cutoff)
+            return [
+                {
+                    "deal_ticket": d.deal_ticket,
+                    "order_ticket": d.order_ticket,
+                    "position_ticket": d.position_ticket,
+                    "symbol": d.symbol,
+                    "side": d.side,
+                    "volume_lots": str(d.volume_lots),
+                    "price": str(d.price),
+                    "profit": str(d.profit),
+                    "commission": str(d.commission),
+                    "swap": str(d.swap),
+                    "time_utc": d.time_utc.isoformat(),
+                }
+                for d in deals
+            ]
+
+        @app.get("/v1/symbol-spec")
+        def get_symbol_spec(
+            symbol: str = Query(..., pattern=r"^[A-Za-z0-9._-]{3,16}$"),
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> dict[str, object]:
+            _require_ipc_auth(x_gateway_auth)
+            spec = gateway.get_symbol_spec(symbol)
+            if spec is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Symbol spec not found for {symbol}",
+                )
+            return {
+                "symbol": spec.symbol,
+                "point": str(spec.point),
+                "digits": spec.digits,
+                "contract_size": str(spec.contract_size),
+                "volume_min": str(spec.volume_min),
+                "volume_max": str(spec.volume_max),
+                "volume_step": str(spec.volume_step),
+                "stops_level": spec.stops_level,
             }
 
         @app.post("/v1/orders/execute")

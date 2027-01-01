@@ -6,6 +6,7 @@ Never logs or exposes broker passwords or account credentials.
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -21,6 +22,8 @@ from services.mt5_gateway.protocol import (
     BrokerSymbolSpec,
     BrokerTick,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class RealMT5Client:
@@ -77,6 +80,7 @@ class RealMT5Client:
             margin_level=Decimal(str(margin_level)) if margin_level else None,
             currency=str(info.currency),
             leverage=int(getattr(info, "leverage", 30)),
+            account_login=int(info.login),
         )
 
     def get_symbol_spec(self, symbol: str) -> BrokerSymbolSpec | None:
@@ -183,6 +187,16 @@ class RealMT5Client:
             )
         return bars
 
+    def _resolve_filling_mode(self, symbol: str) -> int:
+        """Select broker-supported MT5 filling mode bitmask (FOK -> IOC -> RETURN)."""
+        info = self._mt5.symbol_info(symbol)
+        filling_mode = int(getattr(info, "filling_mode", 0)) if info is not None else 0
+        if filling_mode & 1:
+            return int(self._mt5.ORDER_FILLING_FOK)
+        if filling_mode & 2:
+            return int(self._mt5.ORDER_FILLING_IOC)
+        return int(self._mt5.ORDER_FILLING_RETURN)
+
     def order_check(
         self,
         *,
@@ -193,6 +207,7 @@ class RealMT5Client:
         stop_loss: Decimal,
         take_profit: Decimal,
     ) -> bool:
+        self._mt5.symbol_select(symbol, True)
         order_type = self._mt5.ORDER_TYPE_BUY if side == "BUY" else self._mt5.ORDER_TYPE_SELL
         req = {
             "action": self._mt5.TRADE_ACTION_DEAL,
@@ -203,10 +218,23 @@ class RealMT5Client:
             "sl": float(stop_loss),
             "tp": float(take_profit),
             "type_time": self._mt5.ORDER_TIME_GTC,
-            "type_filling": self._mt5.ORDER_FILLING_IOC,
+            "type_filling": self._resolve_filling_mode(symbol),
         }
         res = self._mt5.order_check(req)
-        return bool(res is not None and int(res.retcode) == 0)
+        if res is None:
+            logger.warning("MT5 order_check returned None for %s %s", symbol, side)
+            return False
+        retcode = int(res.retcode)
+        if retcode != 0:
+            logger.warning(
+                "MT5 order_check failed for %s %s: retcode=%d comment=%s",
+                symbol,
+                side,
+                retcode,
+                getattr(res, "comment", ""),
+            )
+            return False
+        return True
 
     def order_send(
         self,
@@ -220,6 +248,7 @@ class RealMT5Client:
         magic: int,
         comment: str,
     ) -> BrokerOrderResult:
+        self._mt5.symbol_select(symbol, True)
         order_type = self._mt5.ORDER_TYPE_BUY if side == "BUY" else self._mt5.ORDER_TYPE_SELL
         req = {
             "action": self._mt5.TRADE_ACTION_DEAL,
@@ -232,10 +261,11 @@ class RealMT5Client:
             "magic": magic,
             "comment": comment,
             "type_time": self._mt5.ORDER_TIME_GTC,
-            "type_filling": self._mt5.ORDER_FILLING_IOC,
+            "type_filling": self._resolve_filling_mode(symbol),
         }
         res = self._mt5.order_send(req)
         if res is None:
+            logger.warning("MT5 order_send returned None for %s %s", symbol, side)
             return BrokerOrderResult(
                 retcode=-1,
                 order_ticket=None,
@@ -243,12 +273,25 @@ class RealMT5Client:
                 fill_price=None,
                 comment="order_send returned None",
             )
+        retcode = int(res.retcode)
+        order_ticket = str(res.order) if res.order else None
+        deal_ticket = str(res.deal) if res.deal else None
+        msg = str(getattr(res, "comment", ""))
+        if retcode not in (10008, 10009, 10010):
+            logger.warning(
+                "MT5 order_send rejected for %s %s: retcode=%d comment=%s",
+                symbol,
+                side,
+                retcode,
+                msg,
+            )
         return BrokerOrderResult(
-            retcode=int(res.retcode),
-            order_ticket=str(res.order) if res.order else None,
-            deal_ticket=str(res.deal) if res.deal else None,
+            retcode=retcode,
+            order_ticket=order_ticket,
+            deal_ticket=deal_ticket,
             fill_price=Decimal(str(res.price)) if res.price else None,
-            comment=str(getattr(res, "comment", "")),
+            comment=msg,
+            position_ticket=order_ticket,
         )
 
     def close_position(
@@ -262,6 +305,7 @@ class RealMT5Client:
         magic: int,
         comment: str,
     ) -> BrokerOrderResult:
+        self._mt5.symbol_select(symbol, True)
         order_type = self._mt5.ORDER_TYPE_BUY if side == "BUY" else self._mt5.ORDER_TYPE_SELL
         req = {
             "action": self._mt5.TRADE_ACTION_DEAL,
@@ -273,10 +317,11 @@ class RealMT5Client:
             "magic": magic,
             "comment": comment,
             "type_time": self._mt5.ORDER_TIME_GTC,
-            "type_filling": self._mt5.ORDER_FILLING_IOC,
+            "type_filling": self._resolve_filling_mode(symbol),
         }
         res = self._mt5.order_send(req)
         if res is None:
+            logger.warning("MT5 close order_send returned None for ticket=%s", ticket)
             return BrokerOrderResult(
                 retcode=-1,
                 order_ticket=None,
@@ -284,10 +329,20 @@ class RealMT5Client:
                 fill_price=None,
                 comment="close order_send returned None",
             )
+        retcode = int(res.retcode)
+        msg = str(getattr(res, "comment", ""))
+        if retcode != 10009:
+            logger.warning(
+                "MT5 close rejected for ticket=%s: retcode=%d comment=%s",
+                ticket,
+                retcode,
+                msg,
+            )
         return BrokerOrderResult(
-            retcode=int(res.retcode),
+            retcode=retcode,
             order_ticket=str(res.order) if res.order else None,
             deal_ticket=str(res.deal) if res.deal else None,
             fill_price=Decimal(str(res.price)) if res.price else None,
-            comment=str(getattr(res, "comment", "")),
+            comment=msg,
+            position_ticket=ticket,
         )

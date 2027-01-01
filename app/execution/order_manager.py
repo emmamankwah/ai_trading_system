@@ -81,6 +81,7 @@ class OrderManager:
             position = PositionDTO(
                 correlation_id=decision.correlation_id,
                 execution_mode=self._adapter.execution_mode,
+                broker_position_ticket=fill.broker_position_ticket,
                 symbol=instrument.symbol,
                 side=decision.side,
                 open_lot=fill.fill_lot,

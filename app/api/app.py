@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -31,7 +34,9 @@ from app.db.audit import InMemoryAuditLog
 from app.db.auth_repo import PostgresAuthRepository
 from app.db.base import create_engine_and_session
 from app.domain.api_models import ApiErrorResponse
-from app.domain.enums import KillSwitchState, Role, Timeframe
+from app.domain.enums import ExecutionMode, KillSwitchState, OrderStatus, Role, Timeframe
+from app.execution.adapter import ExecutionAdapter
+from app.execution.mt5_adapter import MT5DemoAdapter
 from app.execution.order_manager import OrderManager
 from app.execution.paper_sim import PaperSimulatorAdapter
 from app.execution.pipeline import AIEngineCoordinator
@@ -176,10 +181,21 @@ def create_app(
     app.state.calendar_guard = calendar_guard
     app.state.calendar_feed_worker = calendar_worker
     risk_policy = load_risk_policy()
+    signing_key: Ed25519PrivateKey | None = None
+    if cfg.risk_signing_private_key_b64 is not None:
+        raw_priv = base64.b64decode(cfg.risk_signing_private_key_b64.get_secret_value())
+        signing_key = Ed25519PrivateKey.from_private_bytes(raw_priv)
+    account_login = (
+        cfg.mt5_account_login
+        if cfg.mt5_account_login
+        else ("DEMO_MT5" if cfg.execution_mode == ExecutionMode.DEMO_MT5 else "PAPER_SIM")
+    )
     risk_engine = DeterministicRiskEngine(
         policy=risk_policy,
         kill_switch=ks,
         execution_mode=cfg.execution_mode,
+        signing_key=signing_key,
+        account_login=account_login,
     )
     app.state.risk_engine = risk_engine
     paper_sim = PaperSimulatorAdapter(
@@ -187,10 +203,17 @@ def create_app(
         kill_switch=ks,
     )
     app.state.paper_sim = paper_sim
+    exec_adapter: ExecutionAdapter = paper_sim
+    if cfg.execution_mode == ExecutionMode.DEMO_MT5 and cfg.mt5_ipc_auth_token is not None:
+        exec_adapter = MT5DemoAdapter(
+            gateway_url=cfg.mt5_gateway_url,
+            ipc_auth_token=cfg.mt5_ipc_auth_token.get_secret_value(),
+        )
+    app.state.execution_adapter = exec_adapter
     portfolio_manager = PortfolioManager(execution_mode=cfg.execution_mode)
     app.state.portfolio_manager = portfolio_manager
     order_manager = OrderManager(
-        adapter=paper_sim,
+        adapter=exec_adapter,
         portfolio_manager=portfolio_manager,
         audit_log=audit,
     )
@@ -230,9 +253,12 @@ def create_app(
     alert_manager = AlertManager()
     reconciliation_service = ReconciliationService()
     trade_report_store = TradeReportStore()
-    default_report_path = Path("data/reports/first_trade_telemetry.json")
-    if default_report_path.exists():
-        trade_report_store.load_json_file(default_report_path)
+    for report_path in (
+        Path("data/reports/first_trade_telemetry.json"),
+        Path("data/reports/mt5_demo_trade_telemetry.json"),
+    ):
+        if report_path.exists():
+            trade_report_store.load_json_file(report_path)
     app.state.alert_manager = alert_manager
     app.state.reconciliation_service = reconciliation_service
     app.state.trade_report_store = trade_report_store
@@ -244,14 +270,31 @@ def create_app(
             and pf.weekly_dd_pct < risk_policy.weekly_dd_limit_pct
             and pf.max_dd_pct < risk_policy.max_dd_limit_pct
         )
+        feed_snap = feed_worker.health_snapshot() if feed_worker is not None else None
+        if feed_snap is not None and cfg.execution_mode == ExecutionMode.DEMO_MT5:
+            feeds_fresh = (
+                feed_snap.gateway_reachable
+                and feed_snap.last_tick_utc is not None
+                and (datetime.now(UTC) - feed_snap.last_tick_utc).total_seconds() <= 15.0
+            )
+        else:
+            feeds_fresh = True
+        unreconciled = sum(
+            1
+            for order in order_manager.list_orders(limit=200)
+            if order.status == OrderStatus.UNKNOWN_RECONCILING
+        )
+        recon_out = reconciliation_service.last_outcome
+        if recon_out is not None and not recon_out.matched:
+            unreconciled += len(recon_out.unmapped_broker_tickets) + len(
+                recon_out.missing_broker_tickets
+            )
         return PreflightContext(
             execution_mode_label=cfg.execution_mode.value,
-            mt5_demo_verified=(
-                feed_worker.health_snapshot().demo_verified if feed_worker is not None else None
-            ),
-            feeds_fresh=True,
+            mt5_demo_verified=(feed_snap.demo_verified if feed_snap is not None else None),
+            feeds_fresh=feeds_fresh,
             drawdown_within_limits=dd_ok,
-            unreconciled_orders_count=0,
+            unreconciled_orders_count=unreconciled,
             ntp_skew_ms=0,
         )
 

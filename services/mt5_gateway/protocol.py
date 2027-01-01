@@ -51,6 +51,7 @@ class BrokerOrderResult:
     deal_ticket: str | None
     fill_price: Decimal | None
     comment: str = ""
+    position_ticket: str | None = None
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class BrokerAccountFinancials:
     margin_level: Decimal | None
     currency: str
     leverage: int
+    account_login: int | None = None
 
 
 @dataclass(frozen=True)

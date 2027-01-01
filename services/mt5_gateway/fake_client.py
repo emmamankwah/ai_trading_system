@@ -73,6 +73,7 @@ class FakeMT5Client:
             margin_level=None,
             currency=self.account.currency,
             leverage=self.leverage,
+            account_login=self.account.login,
         )
 
     def get_symbol_spec(self, symbol: str) -> BrokerSymbolSpec | None:
@@ -203,6 +204,7 @@ class FakeMT5Client:
                 deal_ticket=f"D{ticket}",
                 fill_price=price,
                 comment="OK",
+                position_ticket=ticket,
             )
         return BrokerOrderResult(
             retcode=self.simulate_retcode,
@@ -250,4 +252,5 @@ class FakeMT5Client:
             deal_ticket=deal_ticket,
             fill_price=price,
             comment="CLOSED",
+            position_ticket=ticket,
         )

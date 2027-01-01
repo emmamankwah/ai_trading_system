@@ -74,6 +74,9 @@ class ApiControlSettings(BaseSettings):
     viewer_password_hash: SecretStr | None = None
     mt5_market_feed_enabled: bool = False
     mt5_gateway_url: str = "http://127.0.0.1:8787"
+    mt5_ipc_auth_token: SecretStr | None = None
+    mt5_account_login: str | None = None
+    risk_signing_private_key_b64: SecretStr | None = None
     mt5_poll_interval_seconds: float = Field(default=1.0, ge=0.25, le=10.0)
     mt5_backfill_bars: int = Field(default=250, ge=1, le=1000)
     calendar_feed_enabled: bool = False

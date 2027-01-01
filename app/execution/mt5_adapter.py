@@ -46,6 +46,71 @@ class MT5DemoAdapter:
     def list_fills(self, limit: int = 50) -> list[OrderFill]:
         return list(reversed(self._fills))[:limit]
 
+    def _get(self, path: str, params: dict[str, str | int] | None = None) -> httpx.Response:
+        if self._client is not None:
+            return self._client.get(
+                f"{self._url}{path}",
+                params=params,
+                headers=self._headers,
+                timeout=self._timeout,
+            )
+        with httpx.Client(timeout=self._timeout) as client:
+            return client.get(f"{self._url}{path}", params=params, headers=self._headers)
+
+    def get_health(self) -> dict[str, object]:
+        resp = self._get("/v1/health")
+        resp.raise_for_status()
+        data = resp.json()
+        return dict(data) if isinstance(data, dict) else {}
+
+    def get_account(self) -> dict[str, object]:
+        resp = self._get("/v1/account")
+        resp.raise_for_status()
+        data = resp.json()
+        return dict(data) if isinstance(data, dict) else {}
+
+    def list_positions(self) -> list[dict[str, object]]:
+        resp = self._get("/v1/positions")
+        resp.raise_for_status()
+        data = resp.json()
+        return [dict(item) for item in data] if isinstance(data, list) else []
+
+    def list_recent_deals(self, since_utc: datetime | None = None) -> list[dict[str, object]]:
+        params: dict[str, str | int] | None = (
+            {"since_utc": since_utc.astimezone(UTC).isoformat()}
+            if since_utc is not None
+            else None
+        )
+        resp = self._get("/v1/deals", params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        return [dict(item) for item in data] if isinstance(data, list) else []
+
+    def get_symbol_spec(self, symbol: str) -> dict[str, object] | None:
+        resp = self._get("/v1/symbol-spec", params={"symbol": symbol})
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        data = resp.json()
+        return dict(data) if isinstance(data, dict) else None
+
+    def get_tick(self, symbol: str) -> dict[str, object] | None:
+        resp = self._get("/v1/market/tick", params={"symbol": symbol})
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        data = resp.json()
+        return dict(data) if isinstance(data, dict) else None
+
+    def get_rates(self, symbol: str, timeframe: str, count: int) -> list[dict[str, object]]:
+        resp = self._get(
+            "/v1/market/rates",
+            params={"symbol": symbol, "timeframe": timeframe, "count": count},
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return [dict(item) for item in data] if isinstance(data, list) else []
+
     def _post(self, path: str, payload: dict[str, object]) -> httpx.Response:
         if self._client is not None:
             return self._client.post(
@@ -122,9 +187,10 @@ class MT5DemoAdapter:
     ) -> tuple[OrderDTO, OrderFill | None]:
         now = (now_utc or datetime.now(UTC)).astimezone(UTC)
         close_side = Side.SELL if position.side == Side.BUY else Side.BUY
+        ticket = position.broker_position_ticket or str(position.position_id)
         try:
             resp = self._post(
-                f"/v1/positions/{position.position_id}/close",
+                f"/v1/positions/{ticket}/close",
                 {
                     "symbol": position.symbol,
                     "side": close_side.value,

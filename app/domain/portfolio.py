@@ -20,6 +20,7 @@ class PositionDTO(BaseModel):
     position_id: UUID = Field(default_factory=uuid4)
     correlation_id: UUID
     execution_mode: ExecutionMode
+    broker_position_ticket: str | None = None
     symbol: str = Field(pattern=r"^[A-Z]{6}$")
     side: Side
     open_lot: Decimal = Field(gt=0)
