@@ -1,10 +1,12 @@
 import { Link } from 'react-router-dom';
+import { TradeReportCard } from '@/components/reports';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { KillSwitchBadge } from '@/components/StatusBadge';
 import {
   useAlerts,
   useHitlApprovals,
   useKillSwitch,
+  useLatestTradeReport,
   useOpenPositions,
   usePortfolio,
   useRiskPolicy,
@@ -26,6 +28,7 @@ export function OverviewPage() {
   const positions = useOpenPositions();
   const alerts = useAlerts();
   const verdicts = useRiskVerdicts();
+  const latestReport = useLatestTradeReport();
 
   const p = portfolio.data;
   const ccy = p?.account_ccy ?? 'USD';
@@ -82,6 +85,14 @@ export function OverviewPage() {
           />
         </div>
       ) : null}
+
+      {/* Latest Verified Demo Trade Report */}
+      {latestReport.data && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-[#E6EDF3]">Latest Demo Trade Report</h2>
+          <TradeReportCard report={latestReport.data} />
+        </section>
+      )}
 
       {/* Drawdown + Safety State */}
       <div className="grid gap-4 lg:grid-cols-2">
