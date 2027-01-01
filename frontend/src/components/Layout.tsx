@@ -16,7 +16,7 @@ import { InspectorDrawer } from '@/components/InspectorDrawer';
 import { KillSwitchRearmDialog } from '@/components/KillSwitchRearmDialog';
 import { KillSwitchTripDialog } from '@/components/KillSwitchTripDialog';
 import { SafetyHeader } from '@/components/SafetyHeader';
-import { DashboardWsClient } from '@/lib/ws';
+import { DashboardWsClient, getQueryKeysForDashboardEvent } from '@/lib/ws';
 import {
   useKillSwitch,
   useOpenPositions,
@@ -59,9 +59,11 @@ export function Layout() {
     const dashboardWs = new DashboardWsClient('dashboard', (eventType, payload) => {
       if (eventType === 'system.killswitch.changed' && payload) {
         queryClient.setQueryData(['safety', 'killSwitch'], payload);
-      } else if (eventType === 'calendar.blackout.updated') {
-        void queryClient.invalidateQueries({ queryKey: ['calendar', 'events'] });
-        void queryClient.invalidateQueries({ queryKey: ['market', 'session'] });
+        return;
+      }
+      const keys = getQueryKeysForDashboardEvent(eventType);
+      for (const key of keys) {
+        void queryClient.invalidateQueries({ queryKey: key });
       }
     });
     const marketWs = new DashboardWsClient('market');
