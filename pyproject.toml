@@ -84,13 +84,23 @@ forbidden_modules = [
     "app.risk",
     "app.api",
     "app.analysis",
+    "app.ml",
+    "app.strategies",
+    "app.agents",
+    "app.execution",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Risk engine never imports API"
+name = "Risk engine never imports API, strategies, agents, execution, or MetaTrader5"
 type = "forbidden"
 source_modules = ["app.risk"]
-forbidden_modules = ["app.api"]
+forbidden_modules = [
+    "app.api",
+    "app.strategies",
+    "app.agents",
+    "app.execution",
+    "MetaTrader5",
+]
 
 [[tool.importlinter.contracts]]
 name = "API never imports MetaTrader5"
@@ -103,3 +113,20 @@ name = "Analysis and market_data never import MetaTrader5 or API"
 type = "forbidden"
 source_modules = ["app.analysis", "app.market_data"]
 forbidden_modules = ["MetaTrader5", "app.api"]
+
+[[tool.importlinter.contracts]]
+name = "ML, strategies, and agents never import execution, API, gateway, or MetaTrader5"
+type = "forbidden"
+source_modules = ["app.ml", "app.strategies", "app.agents"]
+forbidden_modules = [
+    "app.execution",
+    "app.api",
+    "services.mt5_gateway",
+    "MetaTrader5",
+]
+
+[[tool.importlinter.contracts]]
+name = "Execution never imports MetaTrader5 directly"
+type = "forbidden"
+source_modules = ["app.execution"]
+forbidden_modules = ["MetaTrader5"]
