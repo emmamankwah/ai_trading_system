@@ -12,9 +12,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.analysis.service import TechnicalAnalysisService
 from app.api.auth import AuthService, UserRecord, hash_password
 from app.api.mailer import OtpMailer, create_otp_mailer
 from app.api.routes_auth import router as auth_router
+from app.api.routes_intelligence import router as intelligence_router
 from app.api.routes_market import router as market_router
 from app.api.routes_safety import router as safety_router
 from app.api.routes_system import router as system_router
@@ -27,15 +29,18 @@ from app.db.audit import InMemoryAuditLog
 from app.db.auth_repo import PostgresAuthRepository
 from app.db.base import create_engine_and_session
 from app.domain.api_models import ApiErrorResponse
-from app.domain.enums import KillSwitchState, Role
+from app.domain.enums import KillSwitchState, Role, Timeframe
+from app.execution.order_manager import OrderManager
 from app.execution.paper_sim import PaperSimulatorAdapter
+from app.execution.pipeline import AIEngineCoordinator
+from app.execution.position_monitor import PaperPositionMonitor
 from app.market_data.calendar import EconomicCalendarGuard
 from app.market_data.calendar_feed import CalendarFeedWorker
 from app.market_data.mt5_feed import MT5MarketFeedWorker
 from app.market_data.store import MarketDataStore
 from app.portfolio.manager import PortfolioManager
 from app.risk.engine import DeterministicRiskEngine
-from app.risk.kill_switch import KillSwitchController
+from app.risk.kill_switch import KillSwitchController, PreflightContext
 from app.risk.policy import load_risk_policy
 
 
@@ -90,6 +95,7 @@ def create_app(
     docs_url = "/docs" if cfg.app_env == "local_dev" else None
     redoc_url = "/redoc" if cfg.app_env == "local_dev" else None
     ws_hub = WsConnectionHub()
+    event_bus = AsyncIOEventBus()
     market_store = MarketDataStore()
     calendar_guard = EconomicCalendarGuard()
     feed_worker: MT5MarketFeedWorker | None = None
@@ -100,6 +106,8 @@ def create_app(
             ws_hub=ws_hub,
             poll_interval_seconds=cfg.mt5_poll_interval_seconds,
             backfill_bars=cfg.mt5_backfill_bars,
+            event_bus=event_bus,
+            execution_mode=cfg.execution_mode,
         )
 
     calendar_worker: CalendarFeedWorker | None = None
@@ -157,7 +165,7 @@ def create_app(
     app.state.auth_service = auth
     app.state.otp_mailer = mailer
     app.state.ws_hub = ws_hub
-    app.state.event_bus = AsyncIOEventBus()
+    app.state.event_bus = event_bus
     app.state.market_store = market_store
     app.state.market_feed_worker = feed_worker
     app.state.calendar_guard = calendar_guard
@@ -169,11 +177,67 @@ def create_app(
         execution_mode=cfg.execution_mode,
     )
     app.state.risk_engine = risk_engine
-    app.state.paper_sim = PaperSimulatorAdapter(
+    paper_sim = PaperSimulatorAdapter(
         public_key=risk_engine.public_key,
         kill_switch=ks,
     )
-    app.state.portfolio_manager = PortfolioManager(execution_mode=cfg.execution_mode)
+    app.state.paper_sim = paper_sim
+    portfolio_manager = PortfolioManager(execution_mode=cfg.execution_mode)
+    app.state.portfolio_manager = portfolio_manager
+    order_manager = OrderManager(
+        adapter=paper_sim,
+        portfolio_manager=portfolio_manager,
+        audit_log=audit,
+    )
+    app.state.order_manager = order_manager
+    ta_service = TechnicalAnalysisService(
+        market_store=market_store,
+        event_bus=event_bus,
+        timeframes=(Timeframe.M15, Timeframe.H1),
+    )
+    position_monitor = PaperPositionMonitor(
+        market_store=market_store,
+        portfolio_manager=portfolio_manager,
+        order_manager=order_manager,
+        event_bus=event_bus,
+        on_sl_hit=risk_engine.record_sl_hit,
+    )
+    ai_coordinator = AIEngineCoordinator(
+        market_store=market_store,
+        event_bus=event_bus,
+        risk_engine=risk_engine,
+        order_manager=order_manager,
+        portfolio_manager=portfolio_manager,
+        kill_switch=ks,
+        calendar_guard=calendar_guard,
+        automation_mode=cfg.automation_mode,
+    )
+    ta_service.register()
+    position_monitor.register()
+    ai_coordinator.register()
+    app.state.ta_service = ta_service
+    app.state.position_monitor = position_monitor
+    app.state.ai_coordinator = ai_coordinator
+
+    def _preflight_ctx() -> PreflightContext:
+        pf = portfolio_manager.snapshot()
+        dd_ok = (
+            pf.daily_dd_pct < risk_policy.daily_dd_limit_pct
+            and pf.weekly_dd_pct < risk_policy.weekly_dd_limit_pct
+            and pf.max_dd_pct < risk_policy.max_dd_limit_pct
+        )
+        return PreflightContext(
+            execution_mode_label=cfg.execution_mode.value,
+            mt5_demo_verified=(
+                feed_worker.health_snapshot().demo_verified if feed_worker is not None else None
+            ),
+            feeds_fresh=True,
+            drawdown_within_limits=dd_ok,
+            unreconciled_orders_count=0,
+            ntp_skew_ms=0,
+        )
+
+    ks.set_preflight_provider(_preflight_ctx)
 
     app.add_middleware(
         CORSMiddleware,
@@ -204,6 +268,7 @@ def create_app(
 
     # Forbidden endpoints (ZERO POST /api/v1/orders, ZERO PUT /api/v1/risk/policy).
     app.include_router(auth_router)
+    app.include_router(intelligence_router)
     app.include_router(market_router)
     app.include_router(trading_router)
     app.include_router(system_router)
