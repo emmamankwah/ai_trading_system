@@ -5,9 +5,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from app.domain.enums import ExecutionMode, Side
 from app.domain.portfolio import ClosedTradeDTO, PortfolioSnapshotDTO, PositionDTO
+
+_NY_TZ = ZoneInfo("America/New_York")
 
 
 class PortfolioManager:
@@ -22,11 +25,62 @@ class PortfolioManager:
     ) -> None:
         self._balance = initial_balance
         self._daily_start_equity = initial_balance
+        self._weekly_start_equity = initial_balance
         self._peak_equity = initial_balance
+        self._last_roll_day: tuple[int, int, int] | None = None
+        self._last_roll_week: tuple[int, int] | None = None
         self._account_ccy = account_ccy
         self._mode = execution_mode
         self._positions: dict[UUID, PositionDTO] = {}
         self._closed: list[ClosedTradeDTO] = []
+
+    def mark_to_market(
+        self,
+        *,
+        symbol: str,
+        bid: Decimal,
+        ask: Decimal,
+        contract_size: Decimal,
+        quote_to_account_rate: Decimal = Decimal("1"),
+    ) -> None:
+        """Update unrealized PnL strictly via Bid for BUY and Ask for SELL."""
+        for pid, pos in list(self._positions.items()):
+            if pos.symbol != symbol:
+                continue
+            mark_price = bid if pos.side == Side.BUY else ask
+            raw_pnl = self.compute_gross_pnl(
+                side=pos.side,
+                entry_price=pos.entry_price,
+                exit_price=mark_price,
+                lots=pos.remaining_lot,
+                contract_size=contract_size,
+            )
+            unrealized = (raw_pnl * quote_to_account_rate).quantize(Decimal("0.01"))
+            self._positions[pid] = pos.model_copy(update={"unrealized_pnl": unrealized})
+
+    def roll_anchors_if_needed(self, now_utc: datetime) -> None:
+        """Reset daily (17:00 NY) and weekly (Sunday 17:00 NY) drawdown anchors."""
+        ny = now_utc.astimezone(_NY_TZ)
+        trading_day_offset = 1 if ny.hour >= 17 else 0
+        from datetime import timedelta
+
+        anchor_date = (ny + timedelta(days=trading_day_offset)).date()
+        day_key = (anchor_date.year, anchor_date.month, anchor_date.day)
+        iso = anchor_date.isocalendar()
+        week_key = (iso.year, iso.week)
+
+        floating = sum((p.unrealized_pnl for p in self._positions.values()), Decimal("0"))
+        equity = self._balance + floating
+        if self._last_roll_day is None:
+            self._last_roll_day = day_key
+            self._last_roll_week = week_key
+            return
+        if day_key != self._last_roll_day:
+            self._daily_start_equity = equity
+            self._last_roll_day = day_key
+        if week_key != self._last_roll_week:
+            self._weekly_start_equity = equity
+            self._last_roll_week = week_key
 
     def open_position(self, pos: PositionDTO) -> None:
         self._positions[pos.position_id] = pos
@@ -85,6 +139,14 @@ class PortfolioManager:
             if self._daily_start_equity > 0
             else Decimal("0")
         )
+        weekly_dd = (
+            max(
+                Decimal("0"),
+                ((self._weekly_start_equity - equity) / self._weekly_start_equity) * 100,
+            )
+            if self._weekly_start_equity > 0
+            else Decimal("0")
+        )
         max_dd = (
             max(Decimal("0"), ((self._peak_equity - equity) / self._peak_equity) * 100)
             if self._peak_equity > 0
@@ -110,7 +172,7 @@ class PortfolioManager:
             daily_start_equity=self._daily_start_equity,
             peak_equity=self._peak_equity,
             daily_dd_pct=daily_dd,
-            weekly_dd_pct=daily_dd,
+            weekly_dd_pct=weekly_dd,
             max_dd_pct=max_dd,
             open_positions_count=len(self._positions),
             captured_at_utc=ts,
