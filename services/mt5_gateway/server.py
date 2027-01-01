@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hmac
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -11,7 +13,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 from app.core.crypto import verify_payload
-from app.domain.enums import ExecutionMode, OrderStatus
+from app.domain.enums import ExecutionMode, OrderStatus, Side
 from app.domain.execution import OrderDTO, OrderFill, OrderRequest
 from app.domain.risk import RiskApprovalToken
 from services.mt5_gateway.bridge import SingleThreadMT5Bridge
@@ -21,7 +23,9 @@ from services.mt5_gateway.protocol import (
     TRADE_RETCODE_DONE,
     TRADE_RETCODE_DONE_PARTIAL,
     TRADE_RETCODE_PLACED,
+    BrokerAccountFinancials,
     BrokerBar,
+    BrokerDeal,
     BrokerTick,
     MT5ClientProtocol,
 )
@@ -81,6 +85,91 @@ class MT5DemoGateway:
     def reconcile(self, *, known_tickets: set[str]) -> ReconciliationReport:
         positions = self._bridge.run(self._client.list_positions)
         return MT5Reconciler.reconcile(broker_positions=positions, known_tickets=known_tickets)
+
+    def get_account_financials(self) -> BrokerAccountFinancials:
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            raise DemoGuardError(f"DemoGuard failed: {'; '.join(guard_report.failure_reasons)}")
+        return self._bridge.run(self._client.get_account_financials)
+
+    def list_recent_deals(self, since_utc: datetime) -> list[BrokerDeal]:
+        if not self._started:
+            raise DemoGuardError("MT5DemoGateway is not started")
+        return self._bridge.run(lambda: self._client.list_recent_deals(since_utc))
+
+    def close_position_ticket(
+        self,
+        *,
+        ticket: str,
+        symbol: str,
+        side: str,
+        volume_lots: Decimal,
+        price: Decimal,
+        reason: str = "manual_close",
+        now_utc: datetime | None = None,
+    ) -> tuple[OrderDTO, OrderFill | None]:
+        """Close-only risk-reducing broker close gated by DemoGuard and OS sentinel."""
+        from uuid import uuid4
+
+        now = (now_utc or datetime.now(UTC)).astimezone(UTC)
+        order_id = uuid4()
+        order_side = Side.BUY if side == "BUY" else Side.SELL
+
+        def status_order(st: OrderStatus, retcode: int | None = None) -> OrderDTO:
+            return OrderDTO(
+                order_id=order_id,
+                client_order_id=f"CLS-{ticket[:12]}",
+                correlation_id=uuid4(),
+                execution_mode=ExecutionMode.DEMO_MT5,
+                symbol=symbol,
+                side=order_side,
+                volume_lots=volume_lots,
+                status=st,
+                broker_retcode=retcode,
+                updated_at_utc=now,
+            )
+
+        if not self._started or self._settings.kill_switch_sentinel_path.exists():
+            return status_order(OrderStatus.GATEWAY_REJECTED), None
+        account = self._bridge.run(self._client.get_account_snapshot)
+        guard_report = self._guard.verify(account)
+        self._last_guard_report = guard_report
+        if not guard_report.passed:
+            self._bridge.run(self._client.shutdown)
+            self._started = False
+            return status_order(OrderStatus.GATEWAY_REJECTED), None
+        try:
+            res = self._bridge.run(
+                lambda: self._client.close_position(
+                    ticket=ticket,
+                    symbol=symbol,
+                    side=side,
+                    volume_lots=volume_lots,
+                    price=price,
+                    magic=self._settings.magic_number,
+                    comment=f"AIFX-CLS:{reason[:12]}",
+                )
+            )
+        except TimeoutError:
+            return status_order(OrderStatus.UNKNOWN_RECONCILING), None
+
+        if res.retcode == TRADE_RETCODE_DONE and res.deal_ticket and res.fill_price:
+            fill = OrderFill(
+                order_id=order_id,
+                execution_mode=ExecutionMode.DEMO_MT5,
+                broker_deal_ticket=res.deal_ticket,
+                fill_price=res.fill_price,
+                fill_lot=volume_lots,
+                filled_at_utc=now,
+            )
+            return status_order(OrderStatus.FILLED, res.retcode), fill
+        return status_order(OrderStatus.BROKER_REJECTED, res.retcode), None
 
     def get_tick(self, symbol: str) -> BrokerTick | None:
         """Fetch latest quote tick for `symbol` (read-only, demo-guard gated)."""
@@ -238,15 +327,43 @@ class MT5DemoGateway:
         return status_order(OrderStatus.BROKER_REJECTED, result.retcode), None
 
 
-def create_gateway_app(gateway: MT5DemoGateway) -> FastAPI:
-    """Create the loopback-only read-only market data FastAPI app for Trust Zone 4.
+def create_gateway_app(
+    gateway: MT5DemoGateway,
+    *,
+    execution_enabled: bool = False,
+    ipc_auth_token: str | None = None,
+) -> FastAPI:
+    """Create the loopback-only FastAPI app for Trust Zone 4.
 
-    Exposes ZERO order execution endpoints and ZERO credentials.
+    Execution endpoints are NOT registered unless `execution_enabled=True` AND
+    a non-empty `ipc_auth_token` is supplied.
     """
-    from fastapi import FastAPI, HTTPException, Query, status
+    from fastapi import FastAPI, Header, HTTPException, Query, status
+    from pydantic import BaseModel
 
-    app = FastAPI(title="MT5 Demo Gateway (Read-Only Market Data)", version="0.1.0")
+    app = FastAPI(title="MT5 Demo Gateway", version="0.1.0")
     allowed_tf = {"M1", "M5", "M15", "H1", "H4", "D1"}
+
+    def _require_ipc_auth(x_gateway_auth: str | None) -> None:
+        if (
+            not ipc_auth_token
+            or not x_gateway_auth
+            or not hmac.compare_digest(x_gateway_auth, ipc_auth_token)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid IPC auth token"
+            )
+
+    class _ExecutePayload(BaseModel):
+        request: OrderRequest
+        token: RiskApprovalToken
+
+    class _ClosePayload(BaseModel):
+        symbol: str
+        side: str
+        volume_lots: Decimal
+        price: Decimal
+        reason: str = "manual_close"
 
     @app.get("/v1/health")
     def health() -> dict[str, object]:
@@ -313,5 +430,55 @@ def create_gateway_app(gateway: MT5DemoGateway) -> FastAPI:
             }
             for bar in bars
         ]
+
+    if execution_enabled and ipc_auth_token:
+
+        @app.get("/v1/account")
+        def get_account(
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> dict[str, object]:
+            _require_ipc_auth(x_gateway_auth)
+            fin = gateway.get_account_financials()
+            return {
+                "balance": str(fin.balance),
+                "equity": str(fin.equity),
+                "margin": str(fin.margin),
+                "free_margin": str(fin.free_margin),
+                "margin_level": str(fin.margin_level) if fin.margin_level is not None else None,
+                "currency": fin.currency,
+                "leverage": fin.leverage,
+            }
+
+        @app.post("/v1/orders/execute")
+        def execute_order(
+            body: _ExecutePayload,
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> dict[str, object]:
+            _require_ipc_auth(x_gateway_auth)
+            order, fill = gateway.execute_order(request=body.request, token=body.token)
+            return {
+                "order": order.model_dump(mode="json"),
+                "fill": fill.model_dump(mode="json") if fill is not None else None,
+            }
+
+        @app.post("/v1/positions/{ticket}/close")
+        def close_position(
+            ticket: str,
+            body: _ClosePayload,
+            x_gateway_auth: str | None = Header(default=None, alias="X-Gateway-Auth"),
+        ) -> dict[str, object]:
+            _require_ipc_auth(x_gateway_auth)
+            order, fill = gateway.close_position_ticket(
+                ticket=ticket,
+                symbol=body.symbol,
+                side=body.side,
+                volume_lots=body.volume_lots,
+                price=body.price,
+                reason=body.reason,
+            )
+            return {
+                "order": order.model_dump(mode="json"),
+                "fill": fill.model_dump(mode="json") if fill is not None else None,
+            }
 
     return app
