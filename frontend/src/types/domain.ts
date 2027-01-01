@@ -354,3 +354,110 @@ export interface SessionState {
 }
 
 export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export interface MLPredictionView {
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  model_name: string;
+  model_version: string;
+  predicted_class: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  probabilities: Record<string, DecimalString>;
+  confidence: DecimalString;
+  feature_count: number;
+  drift_detected: boolean;
+  status: 'ok' | 'insufficient_data' | 'model_unavailable' | 'drifted';
+  predicted_at_utc: UtcIso;
+}
+
+export interface FundamentalAssessmentView {
+  symbol: CanonicalSymbol;
+  as_of_utc: UtcIso;
+  news_blackout_active: boolean;
+  blocking_event_title: string | null;
+  bias_score: DecimalString;
+  sentiment_label: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  generator_type: 'DETERMINISTIC' | 'LLM_ADVISORY';
+  rationale: string;
+  correlation_id: Uuid;
+}
+
+export interface ExplanationView {
+  correlation_id: Uuid;
+  tier: 'TIER_0_TEMPLATE' | 'TIER_1_LLM';
+  summary: string;
+  factors: string[];
+  estimated_cost_usd: DecimalString;
+  generated_at_utc: UtcIso;
+}
+
+export interface StrategyEvaluationView {
+  evaluation_id: Uuid;
+  proposal_id: Uuid;
+  evaluator_id: string;
+  verdict: 'PASS' | 'FAIL';
+  regime_compatible: boolean;
+  expected_net_rr: DecimalString;
+  fail_codes: string[];
+  evaluated_at_utc: UtcIso;
+}
+
+export interface HybridSignal {
+  correlation_id: Uuid;
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  action: 'BUY' | 'SELL' | 'HOLD';
+  technical_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  ml_prediction: MLPredictionView | null;
+  fundamental_bias: FundamentalAssessmentView | null;
+  confidence: DecimalString;
+  explanation: ExplanationView | null;
+  proposal: {
+    proposal_id: Uuid;
+    strategy_id: string;
+    symbol: CanonicalSymbol;
+    side: Side;
+    entry_price_ref: DecimalString;
+    proposed_sl: DecimalString;
+    proposed_tp: DecimalString;
+    expires_at_utc: UtcIso;
+  } | null;
+  evaluation: StrategyEvaluationView | null;
+  risk_verdict: 'APPROVED' | 'REJECTED' | 'PENDING_HITL' | null;
+  rejection_codes: string[];
+  created_at_utc: UtcIso;
+}
+
+export interface IntelligenceStatus {
+  runtime_llm_enabled: false;
+  automation_mode: 'semi_auto' | 'auto';
+  active_strategies: string[];
+  evaluator_id: string;
+  ml_model_name: string | null;
+  ml_model_version: string | null;
+  ml_status: 'ok' | 'model_unavailable' | 'drifted';
+  signals_count: number;
+  pending_approvals_count: number;
+}
+
+export interface LlmBudgetStatus {
+  runtime_llm_enabled: false;
+  circuit_state: 'NORMAL' | 'THROTTLED' | 'LLM_OFFLINE_DEGRADED';
+  daily_spend_usd: DecimalString;
+  daily_cap_usd: DecimalString;
+  monthly_spend_usd: DecimalString;
+  monthly_cap_usd: DecimalString;
+  daily_tokens_used: number;
+  daily_token_cap: number;
+  degradation_mode: 'DETERMINISTIC_CONTINUE' | 'STRICT_HOLD';
+}
+
+export interface LlmUsageSummary {
+  runtime_llm_enabled: false;
+  total_calls: number;
+  cache_hits: number;
+  blocked_calls: number;
+  total_prompt_tokens: number;
+  total_completion_tokens: number;
+  total_cost_usd: DecimalString;
+  tier0_template_explanations: number;
+}
