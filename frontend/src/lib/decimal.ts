@@ -166,3 +166,22 @@ export function formatUtcTime(iso: string | null | undefined, withSeconds = fals
   if (!iso) return '—';
   return withSeconds ? iso.slice(11, 19) : iso.slice(11, 16);
 }
+
+/**
+ * Format signed USD PnL string purely via string/Big.js manipulation.
+ */
+export function formatSignedUsd(value: DecimalString | null | undefined): string {
+  if (!value) return '—';
+  const formatted = formatMoney(value, '$');
+  if (isPositiveDecimal(value)) return `+${formatted}`;
+  return formatted;
+}
+
+/**
+ * Format R-multiple string cleanly (e.g. "+1.69R", "-1.00R").
+ */
+export function formatRMultiple(value: DecimalString | null | undefined): string {
+  if (!value) return '—';
+  const sign = isPositiveDecimal(value) ? '+' : '';
+  return `${sign}${formatPrice(value, 2)}R`;
+}
