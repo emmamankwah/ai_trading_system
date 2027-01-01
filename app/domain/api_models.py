@@ -288,3 +288,18 @@ class IntelligenceStatusDTO(BaseModel):
     ml_status: Literal["ok", "model_unavailable", "drifted"] = "model_unavailable"
     signals_count: int = 0
     pending_approvals_count: int = 0
+
+
+class AlertItemDTO(BaseModel):
+    """Alert feed record matching `frontend/src/types/domain.ts` AlertItem."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    severity: Literal["INFO", "WARNING", "CRITICAL"]
+    code: str
+    message: str
+    correlation_id: str | None = None
+    created_at_utc: datetime
+    acked_at_utc: datetime | None = None
+    acked_by: str | None = None
