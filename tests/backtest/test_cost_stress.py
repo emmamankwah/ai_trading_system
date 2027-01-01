@@ -43,17 +43,26 @@ def test_cost_stress_sweep_increases_costs_with_spread_multiplier() -> None:
     r1 = BacktestRunner.run_replay(
         bars,
         instrument=inst,
-        config=BacktestConfig(spread_multiplier=Decimal("1.0"), base_spread_pips=Decimal("0.8")),
+        config=BacktestConfig(spread_multiplier=Decimal("1.0"), base_spread_pips=Decimal("0.4")),
     )
     r2 = BacktestRunner.run_replay(
         bars,
         instrument=inst,
-        config=BacktestConfig(spread_multiplier=Decimal("2.0"), base_spread_pips=Decimal("0.8")),
+        config=BacktestConfig(spread_multiplier=Decimal("2.0"), base_spread_pips=Decimal("0.4")),
     )
     r3 = BacktestRunner.run_replay(
         bars,
         instrument=inst,
-        config=BacktestConfig(spread_multiplier=Decimal("3.0"), base_spread_pips=Decimal("0.8")),
+        config=BacktestConfig(spread_multiplier=Decimal("3.0"), base_spread_pips=Decimal("0.4")),
+    )
+    r_blocked = BacktestRunner.run_replay(
+        bars,
+        instrument=inst,
+        config=BacktestConfig(spread_multiplier=Decimal("6.0"), base_spread_pips=Decimal("0.4")),
     )
     assert r1.signals_generated >= 1
+    assert r1.trades_count >= 1
     assert r1.total_costs <= r2.total_costs <= r3.total_costs
+    assert r1.net_pnl >= r2.net_pnl >= r3.net_pnl
+    # 6x spread = 2.4p > EURUSD max_spread_pips (2.0p) -> Risk Gate 3 blocks entries
+    assert r_blocked.trades_count == 0
