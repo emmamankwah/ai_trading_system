@@ -14,6 +14,7 @@ describe('RiskGateChecklist failed gate rendering', () => {
           passed: false,
           observed: 'LOCKED_OUT',
           limit: 'ARMED',
+          math: null,
           code: 'KILL_SWITCH_ACTIVE',
         },
       ],
