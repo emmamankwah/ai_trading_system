@@ -104,7 +104,9 @@ class HybridDecisionEngine:
 
         if confidence < self._min_conf:
             reasons.append(f"BELOW_MIN_CONFIDENCE({confidence:.2f}<{self._min_conf:.2f})")
-            return HybridDecisionResult(action="HOLD", confidence=confidence, reasons=tuple(reasons))
+            return HybridDecisionResult(
+                action="HOLD", confidence=confidence, reasons=tuple(reasons)
+            )
 
         action: HybridDecisionAction = "BUY" if normalized > 0 else "SELL"
         return HybridDecisionResult(action=action, confidence=confidence, reasons=tuple(reasons))

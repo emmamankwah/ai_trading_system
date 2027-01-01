@@ -121,7 +121,7 @@ source_modules = ["app.ml", "app.strategies", "app.agents"]
 forbidden_modules = [
     "app.execution",
     "app.api",
-    "services.mt5_gateway",
+    "services",
     "MetaTrader5",
 ]
 

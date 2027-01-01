@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Literal
 
 from app.domain.analysis import TechnicalSnapshotDTO
 from app.domain.enums import Side
@@ -108,7 +109,7 @@ class DeterministicStrategyEvaluator:
                 fail_codes.append("OPPOSING_SR_TOO_CLOSE")
                 break
 
-        verdict = "PASS" if not fail_codes else "FAIL"
+        verdict: Literal["PASS", "FAIL"] = "PASS" if not fail_codes else "FAIL"
         return StrategyEvaluation(
             proposal_id=proposal.proposal_id,
             evaluator_id=self.evaluator_id,
