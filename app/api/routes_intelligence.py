@@ -6,6 +6,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
+from app.domain.api_models import IntelligenceStatusDTO
 from app.domain.strategy import HybridSignalDTO
 from app.execution.pipeline import AIEngineCoordinator
 
@@ -37,3 +38,21 @@ def get_signal_detail(correlation_id: UUID, request: Request) -> HybridSignalDTO
             detail=f"Signal correlation_id={correlation_id} not found",
         )
     return sig
+
+
+@router.get("/intelligence/status", response_model=IntelligenceStatusDTO)
+def get_intelligence_status(request: Request) -> IntelligenceStatusDTO:
+    coord: AIEngineCoordinator = request.app.state.ai_coordinator
+    art = coord.ml_agent.inference_service.artifact
+    ml_status = "ok" if art is not None else "model_unavailable"
+    return IntelligenceStatusDTO(
+        runtime_llm_enabled=False,
+        automation_mode=coord.automation_mode,
+        active_strategies=[coord.strategy_generator.strategy_id],
+        evaluator_id=coord.strategy_evaluator.evaluator_id,
+        ml_model_name=art.metadata.model_name if art is not None else None,
+        ml_model_version=art.metadata.model_version if art is not None else None,
+        ml_status=ml_status,  # type: ignore[arg-type]
+        signals_count=coord.signals.count,
+        pending_approvals_count=len(coord.approvals.list_active()),
+    )
