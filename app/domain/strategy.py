@@ -12,7 +12,10 @@ from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.domain.analysis import ExplanationDTO, FundamentalAssessmentDTO, MLPredictionDTO
 from app.domain.enums import Side, Timeframe
+
+HybridDecisionAction = Literal["BUY", "SELL", "HOLD"]
 
 
 class TradeProposal(BaseModel):
@@ -48,3 +51,24 @@ class StrategyEvaluation(BaseModel):
     expected_net_rr: Decimal
     fail_codes: list[str] = Field(default_factory=list)
     evaluated_at_utc: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class HybridSignalDTO(BaseModel):
+    """End-to-end advisory signal linking TA, FA, ML, proposal, evaluation, and verdict."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    correlation_id: UUID = Field(default_factory=uuid4)
+    symbol: str = Field(pattern=r"^[A-Z]{6}$")
+    timeframe: Timeframe
+    action: HybridDecisionAction
+    technical_bias: Literal["BULLISH", "BEARISH", "NEUTRAL"]
+    ml_prediction: MLPredictionDTO | None = None
+    fundamental_bias: FundamentalAssessmentDTO | None = None
+    confidence: Decimal = Field(ge=0, le=1)
+    explanation: ExplanationDTO | None = None
+    proposal: TradeProposal | None = None
+    evaluation: StrategyEvaluation | None = None
+    risk_verdict: Literal["APPROVED", "REJECTED", "PENDING_HITL"] | None = None
+    rejection_codes: list[str] = Field(default_factory=list)
+    created_at_utc: datetime = Field(default_factory=lambda: datetime.now(UTC))
