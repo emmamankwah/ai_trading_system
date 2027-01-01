@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -240,3 +241,50 @@ class AuditEventsPageResponse(BaseModel):
 
     items: list[AuditEventResponse]
     next_cursor: str | None = None
+
+
+class LlmBudgetStatusDTO(BaseModel):
+    """Runtime LLM budget and circuit breaker status (Phases 1-4 = $0)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    runtime_llm_enabled: Literal[False] = False
+    circuit_state: Literal["NORMAL", "THROTTLED", "LLM_OFFLINE_DEGRADED"] = "NORMAL"
+    daily_spend_usd: Decimal = Decimal("0.00")
+    daily_cap_usd: Decimal = Decimal("0.00")
+    monthly_spend_usd: Decimal = Decimal("0.00")
+    monthly_cap_usd: Decimal = Decimal("0.00")
+    daily_tokens_used: int = 0
+    daily_token_cap: int = 0
+    degradation_mode: Literal["DETERMINISTIC_CONTINUE", "STRICT_HOLD"] = "DETERMINISTIC_CONTINUE"
+
+
+class LlmUsageSummaryDTO(BaseModel):
+    """Aggregated runtime LLM usage metrics (strictly $0 when disabled)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    runtime_llm_enabled: Literal[False] = False
+    total_calls: int = 0
+    cache_hits: int = 0
+    blocked_calls: int = 0
+    total_prompt_tokens: int = 0
+    total_completion_tokens: int = 0
+    total_cost_usd: Decimal = Decimal("0.00")
+    tier0_template_explanations: int = 0
+
+
+class IntelligenceStatusDTO(BaseModel):
+    """Aggregate health/configuration view of Trust Zone 2 AI Engine."""
+
+    model_config = ConfigDict(frozen=True)
+
+    runtime_llm_enabled: Literal[False] = False
+    automation_mode: Literal["semi_auto", "auto"] = "semi_auto"
+    active_strategies: list[str] = Field(default_factory=list)
+    evaluator_id: str
+    ml_model_name: str | None = None
+    ml_model_version: str | None = None
+    ml_status: Literal["ok", "model_unavailable", "drifted"] = "model_unavailable"
+    signals_count: int = 0
+    pending_approvals_count: int = 0
