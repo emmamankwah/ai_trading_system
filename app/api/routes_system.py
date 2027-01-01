@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
+from app.api.auth import SessionRecord, require_operator
+from app.api.ws import WsConnectionHub
 from app.db.audit import InMemoryAuditLog
 from app.domain.api_models import (
+    AlertItemDTO,
     AuditEventsPageResponse,
     ComponentHealthDTO,
     ReconciliationStatusDTO,
@@ -18,6 +21,8 @@ from app.market_data.calendar_feed import CalendarFeedWorker
 from app.market_data.mt5_feed import MT5MarketFeedWorker
 from app.market_data.sessions import SessionCalendar
 from app.market_data.store import MarketDataStore
+from app.monitoring.alerts import AlertManager
+from app.monitoring.reconciliation import ReconciliationService
 from app.risk.kill_switch import KillSwitchController
 
 router = APIRouter(prefix="/api/v1", tags=["system"])
@@ -191,8 +196,51 @@ def system_health(request: Request) -> SystemHealthResponse:
         demo_verification=demo_verification,
         account_login_masked=account_login_masked,
         margin_mode=margin_mode,
-        reconciliation=ReconciliationStatusDTO(status="NEVER"),
+        reconciliation=_build_reconciliation_dto(request),
     )
+
+
+def _build_reconciliation_dto(request: Request) -> ReconciliationStatusDTO:
+    rec: ReconciliationService | None = getattr(request.app.state, "reconciliation_service", None)
+    if rec is None or rec.last_outcome is None:
+        return ReconciliationStatusDTO(status="NEVER")
+    out = rec.last_outcome
+    return ReconciliationStatusDTO(
+        last_run_utc=out.checked_at_utc,
+        status="OK" if out.matched else "MISMATCH",
+    )
+
+
+@router.get("/alerts", response_model=list[AlertItemDTO])
+def list_alerts(
+    request: Request,
+    limit: int = Query(default=25, ge=1, le=200),
+) -> list[AlertItemDTO]:
+    alerts: AlertManager | None = getattr(request.app.state, "alert_manager", None)
+    if alerts is None:
+        return []
+    return alerts.list_alerts(limit=limit)
+
+
+@router.post("/alerts/{alert_id}/ack", response_model=AlertItemDTO)
+async def ack_alert(
+    alert_id: str,
+    request: Request,
+    session: SessionRecord = Depends(require_operator),  # noqa: B008
+) -> AlertItemDTO:
+    alerts: AlertManager | None = getattr(request.app.state, "alert_manager", None)
+    if alerts is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Alert {alert_id} not found"
+        )
+    updated = alerts.acknowledge(alert_id, actor_id=session.user.username)
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Alert {alert_id} not found"
+        )
+    hub: WsConnectionHub = request.app.state.ws_hub
+    await hub.broadcast("dashboard", "alert.updated", updated.model_dump(mode="json"))
+    return updated
 
 
 @router.get("/audit/events", response_model=AuditEventsPageResponse)
