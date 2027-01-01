@@ -45,6 +45,10 @@ class BacktestResult:
     net_pnl: Decimal
     win_rate_pct: Decimal
     profit_factor: Decimal | None
+    total_costs: Decimal = Decimal("0")
+    max_drawdown_pct: Decimal = Decimal("0")
+    signals_generated: int = 0
+    ml_accuracy: Decimal | None = None
 
 
 class BacktestRunner:
@@ -197,5 +201,13 @@ class BacktestRunner:
                     peak_dd = pf.max_dd_pct
 
             base = BacktestRunner.summarize(pm.list_closed_trades(limit=10_000))
-            _ = (total_costs, peak_dd, signals_generated)
-            return base
+            return BacktestResult(
+                trades_count=base.trades_count,
+                net_pnl=base.net_pnl,
+                win_rate_pct=base.win_rate_pct,
+                profit_factor=base.profit_factor,
+                total_costs=total_costs.quantize(Decimal("0.01")),
+                max_drawdown_pct=peak_dd.quantize(Decimal("0.0001")),
+                signals_generated=signals_generated,
+                ml_accuracy=None,
+            )
