@@ -45,6 +45,10 @@ interface AppStoreState {
   toggleShortcuts: () => void;
 
   // toastSlice & a11y announcements
+  latestTradeReportId: string | null;
+  unackedAlertsCount: number;
+  setLatestTradeReportId: (id: string | null) => void;
+  setUnackedAlertsCount: (count: number) => void;
   toasts: ToastMessage[];
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
@@ -160,6 +164,10 @@ export const useAppStore = create<AppStoreState>((set) => ({
       return { shortcutsEnabled: next };
     }),
 
+  latestTradeReportId: null,
+  unackedAlertsCount: 0,
+  setLatestTradeReportId: (id) => set({ latestTradeReportId: id }),
+  setUnackedAlertsCount: (count) => set({ unackedAlertsCount: count }),
   toasts: [],
   pushToast: (toast) =>
     set((state) => ({
