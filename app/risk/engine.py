@@ -193,6 +193,15 @@ class DeterministicRiskEngine:
                 f"{portfolio.weekly_dd_pct}%",
                 f"<{self._policy.weekly_dd_limit_pct}%",
             )
+            self._ks.trip(
+                target_state=KillSwitchState.HALT_NEW_ENTRIES,
+                actor_id="risk_engine",
+                trigger_source="weekly_dd_breaker",
+                reason=(
+                    f"Weekly DD {portfolio.weekly_dd_pct}% >= "
+                    f"{self._policy.weekly_dd_limit_pct}%"
+                ),
+            )
         elif portfolio.max_dd_pct >= self._policy.max_dd_limit_pct:
             fail(
                 5,
@@ -200,6 +209,12 @@ class DeterministicRiskEngine:
                 "MAX_DD_BREACHED",
                 f"{portfolio.max_dd_pct}%",
                 f"<{self._policy.max_dd_limit_pct}%",
+            )
+            self._ks.trip(
+                target_state=KillSwitchState.LOCKED_OUT,
+                actor_id="risk_engine",
+                trigger_source="max_dd_breaker",
+                reason=f"Max DD {portfolio.max_dd_pct}% >= {self._policy.max_dd_limit_pct}%",
             )
         else:
             ok(
