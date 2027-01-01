@@ -1,0 +1,52 @@
+# Non-secret runtime AI Engine policy (Trust Zone 2 — Mission 001 & ADR-001)
+# Runtime LLMs are strictly disabled in Phases 1-4 ($0 runtime LLM spend).
+runtime_llm_enabled: false
+automation_mode: "semi_auto"
+
+strategy:
+  primary_strategy_id: "strat_hybrid_v1"
+  evaluator_id: "eval_regime_rr_v1"
+  timeframes:
+    - "M15"
+    - "H1"
+  min_fused_confidence: "0.55"
+  min_net_rr: "1.5"
+  atr_sl_multiplier: "1.5"
+  atr_tp_multiplier: "3.0"
+  min_sl_pips: "15.0"
+  max_sl_pips: "100.0"
+  proposal_ttl_seconds: 60
+
+ml:
+  min_bars: 200
+  label_horizon_bars: 4
+  label_threshold_bps: "8.0"
+  min_confidence: "0.55"
+  drift_zscore_threshold: 3.5
+  max_drifted_feature_ratio: 0.35
+  weights:
+    technical: "0.55"
+    ml: "0.30"
+    fundamental: "0.15"
+
+llm_budget:
+  plane: "RUNTIME"
+  daily_usd_cap: "0.00"
+  monthly_usd_cap: "0.00"
+  daily_token_cap: 0
+  velocity_window_minutes: 10
+  velocity_pct_threshold: "0.30"
+  degradation_mode: "DETERMINISTIC_CONTINUE"
+  agents:
+    fundamental_analyst:
+      max_input_tokens: 1500
+      max_output_tokens: 250
+    explainer:
+      max_input_tokens: 800
+      max_output_tokens: 200
+    postmortem_analyst:
+      max_input_tokens: 8000
+      max_output_tokens: 1200
+    strategy_researcher:
+      max_input_tokens: 12000
+      max_output_tokens: 2000
