@@ -1,4 +1,4 @@
-"""Minimal deterministic backtest runner for walk-forward and cost-stress verification."""
+"""Deterministic event-driven backtest runner for walk-forward and cost-stress verification."""
 
 from __future__ import annotations
 
@@ -6,6 +6,19 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.domain.portfolio import ClosedTradeDTO
+
+
+@dataclass(frozen=True)
+class BacktestConfig:
+    """Cost and simulation assumptions for historical AI replay."""
+
+    initial_balance: Decimal = Decimal("10000.00")
+    base_spread_pips: Decimal = Decimal("1.0")
+    spread_multiplier: Decimal = Decimal("1.0")
+    slippage_pips: Decimal = Decimal("0.2")
+    commission_per_lot: Decimal = Decimal("7.0")
+    swap_per_bar: Decimal = Decimal("0.0")
+    warmup_bars: int = 200
 
 
 @dataclass(frozen=True)
