@@ -24,6 +24,7 @@ class MT5GatewaySettings(BaseSettings):
 
     enforce_demo_trade_mode: Literal[True] = True
     live_trading_enabled: Literal[False] = False
+    execution_enabled: bool = False
 
     bind_host: str = "127.0.0.1"
     port: int = Field(default=8787, ge=1, le=65535)
@@ -36,6 +37,8 @@ class MT5GatewaySettings(BaseSettings):
     magic_number: int = 20261229
 
     risk_verify_public_key_b64: SecretStr | None = None
+    ipc_auth_token: SecretStr | None = None
+    replay_ledger_path: Path | None = None
     kill_switch_sentinel_path: Path = Path(r"C:\ProgramData\ai_forex\KILL_SWITCH.LOCK")
 
     @field_validator("bind_host")
