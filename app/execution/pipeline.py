@@ -354,6 +354,11 @@ class AIEngineCoordinator:
         rollover_active = (
             sess.active_blackout is not None and sess.active_blackout.kind == "ROLLOVER"
         )
+        session_blocked = sess.active_blackout is not None and sess.active_blackout.kind in {
+            "SESSION",
+            "FRIDAY_CUTOFF",
+        }
+        median_spread = self._store.median_spread_pips(proposal.symbol)
         news_active = (
             self._calendar is not None
             and self._calendar.is_blackout_active_any(
@@ -372,6 +377,9 @@ class AIEngineCoordinator:
             now_utc=now_utc,
             news_blackout_active=news_active,
             rollover_blackout_active=rollover_active,
+            session_blocked=session_blocked,
+            rolling_median_spread_pips=median_spread,
+            open_positions=self._pm.list_open_positions(),
         )
         await self._emit_dashboard(
             "risk.verdict.issued", risk_decision.model_dump(mode="json")
