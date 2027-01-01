@@ -1,0 +1,6 @@
+# Frontend AI Engine, HITL, Trade Reports & Alerts Integration
+
+- **Live WebSocket Sync**: `DashboardWsClient` maps backend `dashboard` WS events (`strategy.signal.updated`, `safety.approval.pending`, `safety.approval.resolved`, `risk.verdict.issued`, `execution.order.updated`, `portfolio.snapshot.updated`, `alert.updated`) directly to TanStack Query cache invalidations in `Layout.tsx`.
+- **Trade Reports**: `OverviewPage`, `PositionsPage` (Trade Reports tab), `AnalyticsPage`, and `InspectorDrawer` (`?inspect=<correlation_id>`) render `TradeExecutionReport` data from `/api/v1/trades/reports/*`, including market trend indicators, TA/ML/FA decision traces, independent evaluator verdict, Risk Gates 0–9, itemized transaction costs, net P&L, and SHA-256 audit chain status.
+- **HITL & Operator Controls**: `IntelligencePage` exposes `SignalPipelineStepper`, live `HybridSignal` cards, `$0` LLM budget strip, and Operator-only Approve/Reject actions (`POST /api/v1/safety/approvals/{proposal_id}/decision`). `PositionsPage` renders `PositionSlTpTrack` and Operator-only close-only button. `SystemPage` displays `ReconciliationStatusCard` and `AlertsFeedPanel` with Operator-only Acknowledgement.
+- **Safety Invariants**: Zero live-trading toggles, zero `POST /api/v1/orders` calls, and read-only `RiskPage` policy view.
