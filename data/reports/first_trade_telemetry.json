@@ -1,0 +1,243 @@
+{
+  "ai_trace": {
+    "evaluator_id": "eval_regime_rr_v1",
+    "evaluator_verdict": "PASS",
+    "expected_net_rr": "1.7273",
+    "explanation": {
+      "correlation_id": "1ec68e6d-e257-4063-b3e7-acd96b4f65e2",
+      "estimated_cost_usd": "0",
+      "factors": [
+        "technical=ok trend=bullish (strong)",
+        "checklist=4/5",
+        "volatility=normal",
+        "ml=BULLISH (ok, conf=0.99)",
+        "fundamental=NEUTRAL (bias=0.10, blackout=False)",
+        "TA=BULLISH(0.86)",
+        "ML=BULLISH(0.99)",
+        "FA=NEUTRAL(0.10)"
+      ],
+      "generated_at_utc": "2026-10-05T14:00:00Z",
+      "summary": "BUY EURUSD M15 (confidence=0.79) \u2014 TA trend=bullish, ML=BULLISH, FA=NEUTRAL.",
+      "tier": "TIER_0_TEMPLATE"
+    },
+    "fundamental_assessment": {
+      "as_of_utc": "2026-10-05T14:00:00Z",
+      "bias_score": "0.1000",
+      "blocking_event_title": null,
+      "correlation_id": "1ec68e6d-e257-4063-b3e7-acd96b4f65e2",
+      "generator_type": "DETERMINISTIC",
+      "news_blackout_active": false,
+      "rationale": "EUR Eurozone Services PMI (Final): 52.4 vs 51.6",
+      "sentiment_label": "NEUTRAL",
+      "symbol": "EURUSD"
+    },
+    "fusion_action": "BUY",
+    "fusion_confidence": "0.7852",
+    "fusion_reasons": [
+      "TA=BULLISH(0.86)",
+      "ML=BULLISH(0.99)",
+      "FA=NEUTRAL(0.10)"
+    ],
+    "hitl_decision": "APPROVE",
+    "hitl_operator": "operator",
+    "ml_model_sha256": "02a798415a093f423b759c7b19f76da9e56c9a899bccac6ad19a826cdacaee87",
+    "ml_prediction": {
+      "confidence": "0.990639",
+      "drift_detected": false,
+      "feature_count": 12,
+      "model_name": "eurusd_m15_dir",
+      "model_version": "v1.0.0",
+      "predicted_at_utc": "2026-10-05T14:00:00Z",
+      "predicted_class": "BULLISH",
+      "probabilities": {
+        "BEARISH": "0.004965",
+        "BULLISH": "0.990639",
+        "NEUTRAL": "0.004396"
+      },
+      "status": "ok",
+      "symbol": "EURUSD",
+      "timeframe": "M15"
+    },
+    "strategy_id": "strat_hybrid_v1",
+    "technical_bias": "BULLISH",
+    "technical_confidence": "0.8600"
+  },
+  "audit_chain_verified": true,
+  "audit_last_record_hash": "302cb6e5042212be4f3e9763158e78a40518f3263989d4b637f81d172bb5b944",
+  "balance_after_usd": "10084.30",
+  "balance_before_usd": "10000.00",
+  "close_reason": "take_profit",
+  "closed_at_utc": "2026-10-05T17:00:00Z",
+  "commission_usd": "2.10",
+  "correlation_id": "1ec68e6d-e257-4063-b3e7-acd96b4f65e2",
+  "data_class": "DEMO_DATA",
+  "entry_price": "1.10809",
+  "execution_mode": "paper_sim",
+  "exit_price": "1.11107",
+  "generated_at_utc": "2027-01-01T03:23:32.367047Z",
+  "gross_pnl_usd": "89.40",
+  "hold_duration_seconds": 10800,
+  "market_context": {
+    "ask_at_entry": "1.10809",
+    "atr_14": "0.00062",
+    "bars_analyzed": 360,
+    "bb_lower": "1.10635",
+    "bb_middle": "1.10704",
+    "bb_upper": "1.10773",
+    "bid_at_entry": "1.10801",
+    "checklist": [
+      {
+        "key": "ema_20_above_50",
+        "label": "EMA 20 above EMA 50",
+        "passed": true
+      },
+      {
+        "key": "close_above_ema_200",
+        "label": "Close above EMA 200",
+        "passed": true
+      },
+      {
+        "key": "rsi_neutral_zone",
+        "label": "RSI(14) within 30\u201370 (93.0)",
+        "passed": false
+      },
+      {
+        "key": "macd_bullish_hist",
+        "label": "MACD histogram positive",
+        "passed": true
+      },
+      {
+        "key": "volatility_tradable",
+        "label": "Volatility regime tradable (normal)",
+        "passed": true
+      }
+    ],
+    "ema_20": "1.10690",
+    "ema_200": "1.09833",
+    "ema_50": "1.10549",
+    "macd_histogram": "0.000002",
+    "market_condition": "strong_bullish",
+    "rsi_14": "93.04",
+    "spread_pips_at_entry": "0.8",
+    "sr_zones": [],
+    "symbol": "EURUSD",
+    "timeframe": "M15",
+    "trend": "bullish",
+    "trend_strength": "strong",
+    "volatility_class": "normal"
+  },
+  "net_pnl_usd": "84.30",
+  "opened_at_utc": "2026-10-05T14:00:00Z",
+  "order_id": "9894c415-3680-429a-be40-9aa0b288e5a6",
+  "outcome": "PROFIT",
+  "position_id": "fd6814ab-18d7-46b6-b55d-87db492292f1",
+  "r_multiple": "1.69",
+  "report_id": "c50e03ff-c019-4f1c-b4b1-bfc4419ca9d1",
+  "risk_audit": {
+    "approval_token_id": "9401102f-f216-46ed-a81f-59ba8c5c0097",
+    "approved_lots": "0.30",
+    "effective_leverage": "3.10",
+    "kill_switch_state_at_entry": "ARMED",
+    "loss_per_std_lot_usd": "159.00",
+    "pip_value_per_std_lot": "10.0000",
+    "policy_version_id": "policy_v1_demo_default",
+    "risk_budget_usd": "50.00",
+    "risk_per_trade_pct": "0.5",
+    "rule_checks": [
+      {
+        "code": null,
+        "gate": 0,
+        "limit": "ARMED",
+        "math": null,
+        "observed": "ARMED",
+        "passed": true,
+        "rule": "Kill Switch"
+      },
+      {
+        "code": null,
+        "gate": 1,
+        "limit": "PASS & independent",
+        "math": null,
+        "observed": "PASS",
+        "passed": true,
+        "rule": "Proposal & Eval Integrity"
+      },
+      {
+        "code": null,
+        "gate": 2,
+        "limit": "<=5.0s",
+        "math": null,
+        "observed": "0.0s",
+        "passed": true,
+        "rule": "Data Freshness"
+      },
+      {
+        "code": null,
+        "gate": 3,
+        "limit": "2.0",
+        "math": null,
+        "observed": "0.8",
+        "passed": true,
+        "rule": "Spread & Blackouts"
+      },
+      {
+        "code": null,
+        "gate": 4,
+        "limit": ">=1.5R",
+        "math": null,
+        "observed": "2.00R / 15.0p",
+        "passed": true,
+        "rule": "SL/TP & R:R"
+      },
+      {
+        "code": null,
+        "gate": 5,
+        "limit": "<2.0%",
+        "math": null,
+        "observed": "0%",
+        "passed": true,
+        "rule": "Drawdown Breakers"
+      },
+      {
+        "code": null,
+        "gate": 6,
+        "limit": ">=0.01",
+        "math": null,
+        "observed": "0.30",
+        "passed": true,
+        "rule": "Position Sizing"
+      },
+      {
+        "code": null,
+        "gate": 7,
+        "limit": "<3",
+        "math": null,
+        "observed": "0",
+        "passed": true,
+        "rule": "Open Positions & Exposure"
+      },
+      {
+        "code": null,
+        "gate": 8,
+        "limit": "within limits",
+        "math": null,
+        "observed": "0/m 0/h 0/d",
+        "passed": true,
+        "rule": "Rate Limits & Cooldown"
+      }
+    ],
+    "sl_pips": "15.0",
+    "token_ttl_seconds": 5,
+    "tp_pips": "30.0"
+  },
+  "side": "BUY",
+  "slippage_cost_usd": "0.60",
+  "spread_cost_usd": "2.40",
+  "stop_loss": "1.10659",
+  "swap_usd": "0.00",
+  "symbol": "EURUSD",
+  "take_profit": "1.11109",
+  "timeframe": "M15",
+  "total_costs_usd": "5.10",
+  "volume_lots": "0.30"
+}
