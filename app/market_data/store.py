@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict, deque
 from decimal import Decimal
 from pathlib import Path
+from statistics import median
 
 import yaml  # type: ignore[import-untyped]
 
@@ -48,6 +49,7 @@ class MarketDataStore:
     ) -> None:
         self._instruments = {inst.symbol: inst for inst in load_instruments_from_yaml(pairs_path)}
         self._ticks: dict[str, TickEvent] = {}
+        self._spread_history: dict[str, deque[Decimal]] = defaultdict(lambda: deque(maxlen=500))
         self._candles: dict[tuple[str, Timeframe], deque[CandleEvent]] = defaultdict(
             lambda: deque(maxlen=max_candles)
         )
@@ -60,6 +62,14 @@ class MarketDataStore:
 
     def record_tick(self, tick: TickEvent) -> None:
         self._ticks[tick.symbol] = tick
+        self._spread_history[tick.symbol].append(tick.spread_pips)
+
+    def median_spread_pips(self, symbol: str) -> Decimal | None:
+        samples = self._spread_history.get(symbol)
+        if not samples:
+            return None
+        sorted_vals = sorted(samples)
+        return median(sorted_vals)
 
     def list_prices(self) -> list[TickEvent]:
         return list(self._ticks.values())
