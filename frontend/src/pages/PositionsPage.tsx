@@ -3,6 +3,7 @@ import { Download } from 'lucide-react';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { OrderStatusBadge } from '@/components/StatusBadge';
 import { useClosedTrades, useOpenPositions, useOrders, useSessionMe } from '@/hooks/useDashboardData';
+import { useClosePositionMutation } from '@/hooks/useTradingMutations';
 import { formatUtcShort, sanitizeCsvCell, sanitizeCsvHeaderValue } from '@/lib/decimal';
 import type { ClosedTrade } from '@/types/domain';
 
@@ -11,6 +12,8 @@ export function PositionsPage() {
   const orders = useOrders();
   const history = useClosedTrades();
   const session = useSessionMe();
+  const closePos = useClosePositionMutation();
+  const isOperator = session.data?.role === 'operator';
 
   function exportClosedTradesCsv(items: ClosedTrade[]) {
     const user = sanitizeCsvHeaderValue(session.data?.username ?? 'unknown');
@@ -105,12 +108,29 @@ export function PositionsPage() {
               {positions.data?.map((pos) => (
                 <div
                   key={pos.position_id}
-                  className="flex items-center justify-between border-b border-[#2A3444]/60 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3444]/60 py-2"
                 >
-                  <span className="font-medium">
-                    {pos.symbol} {pos.side} ({pos.remaining_lot} lots)
-                  </span>
-                  <span className="font-mono-num">{pos.unrealized_pnl}</span>
+                  <div className="space-y-0.5">
+                    <span className="font-medium text-[#E6EDF3]">
+                      {pos.symbol} {pos.side} ({pos.remaining_lot} lots)
+                    </span>
+                    <div className="font-mono-num text-[11px] text-[#9AA7B4]">
+                      Entry {pos.entry_price} | SL {pos.current_sl} | TP {pos.current_tp}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono-num font-semibold">{pos.unrealized_pnl}</span>
+                    {isOperator && (
+                      <button
+                        type="button"
+                        disabled={closePos.isPending}
+                        onClick={() => closePos.mutate(pos.position_id)}
+                        className="rounded border border-[#F85149]/50 bg-[#F85149]/10 px-2.5 py-1 text-[11px] font-medium text-[#FF7B72] disabled:opacity-40"
+                      >
+                        Close Position
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
