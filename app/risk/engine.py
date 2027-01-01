@@ -71,6 +71,8 @@ class DeterministicRiskEngine:
         now_utc: datetime | None = None,
         news_blackout_active: bool = False,
         rollover_blackout_active: bool = False,
+        session_blocked: bool = False,
+        rolling_median_spread_pips: Decimal | None = None,
         open_positions: list[PositionDTO] | None = None,
         margin_per_lot: Decimal = Decimal("1000.00"),
     ) -> tuple[RiskDecisionDTO, RiskApprovalToken | None]:
@@ -133,6 +135,11 @@ class DeterministicRiskEngine:
             ok(2, "Data Freshness", f"{age_sec:.1f}s", f"<={tick.stale_threshold_ms / 1000.0:.1f}s")
 
         # Gate 3: Spread & blackouts
+        median_cap_hit = (
+            rolling_median_spread_pips is not None
+            and rolling_median_spread_pips > 0
+            and tick.spread_pips > (rolling_median_spread_pips * Decimal("2.5"))
+        )
         if tick.spread_pips > instrument.max_spread_pips:
             fail(
                 3,
@@ -141,6 +148,16 @@ class DeterministicRiskEngine:
                 str(tick.spread_pips),
                 str(instrument.max_spread_pips),
             )
+        elif median_cap_hit:
+            fail(
+                3,
+                "Rolling Median Spread Spike",
+                "SPREAD_TOO_WIDE",
+                str(tick.spread_pips),
+                f"<={rolling_median_spread_pips * Decimal('2.5')}",
+            )
+        elif session_blocked:
+            fail(3, "Session Guard", "SESSION_BLOCKED", "closed", "tradable")
         elif rollover_blackout_active:
             fail(3, "Rollover Guard", "ROLLOVER_BLACKOUT", "active", "inactive")
         elif news_blackout_active:
@@ -263,7 +280,18 @@ class DeterministicRiskEngine:
                     )
                 else:
                     approved_lots = lots
-                    ok(6, "Position Sizing", str(lots), f">={instrument.min_lot}")
+                    risk_pct_frac = self._policy.risk_per_trade_pct / Decimal("100")
+                    risk_budget = (portfolio.equity * risk_pct_frac).quantize(Decimal("0.01"))
+                    checks.append(
+                        RuleCheckDTO(
+                            gate=6,
+                            rule="Position Sizing",
+                            passed=True,
+                            observed=str(lots),
+                            limit=f">={instrument.min_lot}",
+                            math=f"budget=${risk_budget} @ {self._policy.risk_per_trade_pct}%",
+                        )
+                    )
 
         # Gate 7: Position count, per-pair, single-currency, total risk, and leverage caps
         active_positions = open_positions or []
