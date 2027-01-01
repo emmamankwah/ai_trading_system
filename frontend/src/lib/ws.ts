@@ -155,3 +155,28 @@ export class DashboardWsClient {
     }
   }
 }
+
+/**
+ * Maps dashboard WebSocket event types to TanStack Query cache keys to invalidate.
+ */
+export function getQueryKeysForDashboardEvent(eventType: string): string[][] {
+  switch (eventType) {
+    case 'strategy.signal.updated':
+      return [['intelligence', 'signals'], ['intelligence', 'status']];
+    case 'safety.approval.pending':
+    case 'safety.approval.resolved':
+      return [['safety', 'approvals'], ['intelligence', 'status']];
+    case 'risk.verdict.issued':
+      return [['risk', 'verdicts']];
+    case 'execution.order.updated':
+      return [['trades'], ['portfolio'], ['audit', 'events']];
+    case 'portfolio.snapshot.updated':
+      return [['portfolio']];
+    case 'alert.updated':
+      return [['alerts']];
+    case 'calendar.blackout.updated':
+      return [['calendar', 'events'], ['market', 'session']];
+    default:
+      return [];
+  }
+}
