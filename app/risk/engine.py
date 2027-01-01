@@ -11,7 +11,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from app.core.crypto import generate_ed25519_keypair, sign_payload
 from app.domain.enums import ExecutionMode, KillSwitchState, Side
 from app.domain.market import InstrumentDTO, TickEvent
-from app.domain.portfolio import PortfolioSnapshotDTO, RiskDecisionDTO, RuleCheckDTO
+from app.domain.portfolio import PortfolioSnapshotDTO, PositionDTO, RiskDecisionDTO, RuleCheckDTO
 from app.domain.risk import RiskApprovalToken
 from app.domain.strategy import StrategyEvaluation, TradeProposal
 from app.risk.kill_switch import KillSwitchController
@@ -46,6 +46,12 @@ class DeterministicRiskEngine:
         self._account_login = account_login
         self._seen_keys: set[str] = set()
         self._decisions: list[RiskDecisionDTO] = []
+        self._approved_timestamps: list[datetime] = []
+        self._sl_hits: dict[str, datetime] = {}
+
+    def record_sl_hit(self, symbol: str, ts_utc: datetime | None = None) -> None:
+        """Record a stop-loss exit timestamp to enforce post-SL symbol cooldown (Gate 8)."""
+        self._sl_hits[symbol] = (ts_utc or datetime.now(UTC)).astimezone(UTC)
 
     @property
     def policy(self) -> RiskPolicy:
@@ -65,6 +71,8 @@ class DeterministicRiskEngine:
         now_utc: datetime | None = None,
         news_blackout_active: bool = False,
         rollover_blackout_active: bool = False,
+        open_positions: list[PositionDTO] | None = None,
+        margin_per_lot: Decimal = Decimal("1000.00"),
     ) -> tuple[RiskDecisionDTO, RiskApprovalToken | None]:
         """Run Gates 0–9 deterministically. Never raises on business rejection."""
         now = (now_utc or datetime.now(UTC)).astimezone(UTC)
@@ -224,8 +232,23 @@ class DeterministicRiskEngine:
                     6, "Position Sizing", "LOT_BELOW_MINIMUM", str(lots), f">={instrument.min_lot}"
                 )
             else:
-                approved_lots = lots
-                ok(6, "Position Sizing", str(lots), f">={instrument.min_lot}")
+                projected_margin = portfolio.margin_used + (lots * margin_per_lot)
+                projected_level = (
+                    (portfolio.equity / projected_margin) * Decimal("100")
+                    if projected_margin > 0
+                    else Decimal("99999")
+                )
+                if projected_level < self._policy.margin_level_floor_pct:
+                    fail(
+                        6,
+                        "Margin Level Floor",
+                        "INSUFFICIENT_MARGIN",
+                        f"{projected_level:.1f}%",
+                        f">={self._policy.margin_level_floor_pct}%",
+                    )
+                else:
+                    approved_lots = lots
+                    ok(6, "Position Sizing", str(lots), f">={instrument.min_lot}")
 
         # Gate 7: Position count cap
         if portfolio.open_positions_count >= self._policy.max_open_positions:
