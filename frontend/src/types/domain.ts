@@ -461,3 +461,99 @@ export interface LlmUsageSummary {
   total_cost_usd: DecimalString;
   tier0_template_explanations: number;
 }
+
+export interface TradeMarketContext {
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  bars_analyzed: number;
+  trend: string | null;
+  trend_strength: string | null;
+  volatility_class: string | null;
+  market_condition: string | null;
+  ema_20: DecimalString | null;
+  ema_50: DecimalString | null;
+  ema_200: DecimalString | null;
+  rsi_14: DecimalString | null;
+  macd_histogram: DecimalString | null;
+  atr_14: DecimalString | null;
+  bb_upper: DecimalString | null;
+  bb_middle: DecimalString | null;
+  bb_lower: DecimalString | null;
+  bid_at_entry: DecimalString;
+  ask_at_entry: DecimalString;
+  spread_pips_at_entry: DecimalString;
+  checklist: TechnicalChecklistItemView[];
+  sr_zones: SupportResistanceZoneView[];
+}
+
+export interface TradeAIDecisionTrace {
+  strategy_id: string;
+  evaluator_id: string;
+  evaluator_verdict: 'PASS' | 'FAIL';
+  expected_net_rr: DecimalString;
+  technical_bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  technical_confidence: DecimalString;
+  ml_prediction: MLPredictionView | null;
+  ml_model_sha256: string | null;
+  fundamental_assessment: FundamentalAssessmentView | null;
+  fusion_action: 'BUY' | 'SELL' | 'HOLD';
+  fusion_confidence: DecimalString;
+  fusion_reasons: string[];
+  explanation: ExplanationView | null;
+  hitl_operator: string | null;
+  hitl_decision: 'APPROVE' | 'REJECT' | 'AUTO';
+}
+
+export interface TradeRiskAudit {
+  policy_version_id: string;
+  risk_budget_usd: DecimalString;
+  risk_per_trade_pct: DecimalString;
+  approved_lots: DecimalString;
+  sl_pips: DecimalString;
+  tp_pips: DecimalString;
+  pip_value_per_std_lot: DecimalString;
+  loss_per_std_lot_usd: DecimalString;
+  effective_leverage: DecimalString;
+  approval_token_id: Uuid;
+  token_ttl_seconds: number;
+  kill_switch_state_at_entry: string;
+  rule_checks: RuleCheck[];
+}
+
+export interface TradeExecutionReport {
+  report_id: Uuid;
+  correlation_id: Uuid;
+  order_id: Uuid;
+  position_id: Uuid;
+  execution_mode: ExecutionMode;
+  data_class: 'DEMO_DATA';
+  symbol: CanonicalSymbol;
+  timeframe: Timeframe;
+  side: Side;
+  volume_lots: DecimalString;
+  entry_price: DecimalString;
+  exit_price: DecimalString;
+  stop_loss: DecimalString;
+  take_profit: DecimalString;
+  gross_pnl_usd: DecimalString;
+  spread_cost_usd: DecimalString;
+  slippage_cost_usd: DecimalString;
+  commission_usd: DecimalString;
+  swap_usd: DecimalString;
+  total_costs_usd: DecimalString;
+  net_pnl_usd: DecimalString;
+  outcome: 'PROFIT' | 'LOSS' | 'BREAKEVEN';
+  r_multiple: DecimalString;
+  close_reason: string;
+  balance_before_usd: DecimalString;
+  balance_after_usd: DecimalString;
+  opened_at_utc: UtcIso;
+  closed_at_utc: UtcIso;
+  hold_duration_seconds: number;
+  audit_chain_verified: boolean;
+  audit_last_record_hash: string;
+  market_context: TradeMarketContext;
+  ai_trace: TradeAIDecisionTrace;
+  risk_audit: TradeRiskAudit;
+  generated_at_utc: UtcIso;
+}
