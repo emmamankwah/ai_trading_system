@@ -79,7 +79,7 @@ export function RiskPage() {
       {/* Strictly read-only Risk Policy (zero input/select/textarea elements per T-24) */}
       <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
         <h2 className="mb-3 text-sm font-semibold text-[#E6EDF3]">
-          Active Risk Policy (Read-Only)
+          Active Risk Policy (Read-Only · 0.5% = $50.00 / $10,000 Demo)
         </h2>
         {policy.isLoading || policy.error ? (
           <QueryPanelState
