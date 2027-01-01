@@ -1,8 +1,16 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { Download } from 'lucide-react';
+import { PositionSlTpTrack } from '@/components/positions/PositionSlTpTrack';
+import { TradeReportCard } from '@/components/reports';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { OrderStatusBadge } from '@/components/StatusBadge';
-import { useClosedTrades, useOpenPositions, useOrders, useSessionMe } from '@/hooks/useDashboardData';
+import {
+  useClosedTrades,
+  useOpenPositions,
+  useOrders,
+  useSessionMe,
+  useTradeReports,
+} from '@/hooks/useDashboardData';
 import { useClosePositionMutation } from '@/hooks/useTradingMutations';
 import { formatUtcShort, sanitizeCsvCell, sanitizeCsvHeaderValue } from '@/lib/decimal';
 import type { ClosedTrade } from '@/types/domain';
@@ -11,6 +19,7 @@ export function PositionsPage() {
   const positions = useOpenPositions();
   const orders = useOrders();
   const history = useClosedTrades();
+  const reports = useTradeReports();
   const session = useSessionMe();
   const closePos = useClosePositionMutation();
   const isOperator = session.data?.role === 'operator';
@@ -91,6 +100,12 @@ export function PositionsPage() {
           >
             Closed Trades
           </Tabs.Trigger>
+          <Tabs.Trigger
+            value="reports"
+            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+          >
+            Trade Reports ({reports.data?.items.length ?? 0})
+          </Tabs.Trigger>
         </Tabs.List>
 
         <Tabs.Content value="open">
@@ -110,13 +125,11 @@ export function PositionsPage() {
                   key={pos.position_id}
                   className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3444]/60 py-2"
                 >
-                  <div className="space-y-0.5">
+                  <div className="min-w-[200px] flex-1 space-y-1">
                     <span className="font-medium text-[#E6EDF3]">
                       {pos.symbol} {pos.side} ({pos.remaining_lot} lots)
                     </span>
-                    <div className="font-mono-num text-[11px] text-[#9AA7B4]">
-                      Entry {pos.entry_price} | SL {pos.current_sl} | TP {pos.current_tp}
-                    </div>
+                    <PositionSlTpTrack position={pos} />
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono-num font-semibold">{pos.unrealized_pnl}</span>
@@ -236,6 +249,25 @@ export function PositionsPage() {
               </table>
             </div>
           ) : null}
+        </Tabs.Content>
+
+        <Tabs.Content value="reports" className="space-y-3">
+          {reports.isLoading || reports.error ? (
+            <QueryPanelState
+              isLoading={reports.isLoading}
+              error={reports.error}
+              onRetry={() => void reports.refetch()}
+              title="Trade Reports"
+            />
+          ) : reports.data && reports.data.items.length === 0 ? (
+            <EmptyStateCard message="No trade execution reports recorded yet" />
+          ) : (
+            <div className="space-y-3">
+              {reports.data?.items.map((rep) => (
+                <TradeReportCard key={rep.report_id} report={rep} />
+              ))}
+            </div>
+          )}
         </Tabs.Content>
       </Tabs.Root>
     </div>
