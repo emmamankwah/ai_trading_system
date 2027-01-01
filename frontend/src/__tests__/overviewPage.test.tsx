@@ -37,6 +37,37 @@ describe('OverviewPage with latest demo trade report', () => {
           { status: 200 },
         );
       }
+      if (
+        url.includes('/api/v1/safety/approvals') ||
+        url.includes('/api/v1/trades/open') ||
+        url.includes('/api/v1/alerts')
+      ) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes('/api/v1/safety/kill-switch')) {
+        return new Response(
+          JSON.stringify({
+            state: 'ARMED',
+            updated_at_utc: '2026-10-05T17:00:00Z',
+            updated_by: 'system',
+            trigger_reason: null,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes('/api/v1/risk/policy')) {
+        return new Response(
+          JSON.stringify({
+            policy_version_id: 'policy_v1_demo_default',
+            risk_per_trade_pct: '0.5',
+            daily_dd_limit_pct: '2.0',
+            weekly_dd_limit_pct: '5.0',
+            max_dd_limit_pct: '10.0',
+            max_open_positions: 3,
+          }),
+          { status: 200 },
+        );
+      }
       return new Response(JSON.stringify({ items: [], next_cursor: null }), { status: 200 });
     });
 
