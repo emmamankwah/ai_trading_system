@@ -25,6 +25,7 @@ import type {
   SystemHealth,
   TechnicalAnalysisView,
   Timeframe,
+  TradeExecutionReport,
 } from '@/types/domain';
 
 export function useSessionMe() {
@@ -294,6 +295,44 @@ export function useLlmUsageSummary() {
     queryFn: () =>
       apiFetch<LlmUsageSummary>('/api/v1/telemetry/llm/summary', { producerPhase: 'Phase 5' }),
     staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useTradeReports(limit = 50) {
+  return useQuery({
+    queryKey: ['trades', 'reports', limit],
+    queryFn: () =>
+      apiFetch<{ items: TradeExecutionReport[]; next_cursor: string | null }>(
+        `/api/v1/trades/reports?limit=${limit}`,
+        { producerPhase: 'Phase 3/5' },
+      ),
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useLatestTradeReport() {
+  return useQuery({
+    queryKey: ['trades', 'reports', 'latest'],
+    queryFn: () =>
+      apiFetch<TradeExecutionReport>('/api/v1/trades/reports/latest', {
+        producerPhase: 'Phase 3/5',
+      }),
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+export function useTradeReportDetail(correlationId: string | null) {
+  return useQuery({
+    queryKey: ['trades', 'reports', 'detail', correlationId],
+    queryFn: () =>
+      apiFetch<TradeExecutionReport>(
+        `/api/v1/trades/reports/${encodeURIComponent(correlationId ?? '')}`,
+        { producerPhase: 'Phase 3/5' },
+      ),
+    enabled: Boolean(correlationId),
     retry: false,
   });
 }
