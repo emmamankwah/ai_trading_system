@@ -72,3 +72,47 @@ class HybridSignalDTO(BaseModel):
     risk_verdict: Literal["APPROVED", "REJECTED", "PENDING_HITL"] | None = None
     rejection_codes: list[str] = Field(default_factory=list)
     created_at_utc: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class HitlApprovalDTO(BaseModel):
+    """Pending operator approval record matching `frontend/src/types/domain.ts`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    proposal_id: UUID
+    correlation_id: UUID
+    symbol: str = Field(pattern=r"^[A-Z]{6}$")
+    side: Side
+    entry_price_ref: Decimal = Field(gt=0)
+    proposed_sl: Decimal = Field(gt=0)
+    proposed_tp: Decimal = Field(gt=0)
+    evaluation_verdict: Literal["PASS"] = "PASS"
+    indicative_risk: list[dict[str, object]] | None = None
+    created_at_utc: datetime
+    expires_at_utc: datetime
+
+
+class HitlDecisionRequest(BaseModel):
+    """Operator decision on a pending DEMO SEMI-AUTO trade proposal."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision: Literal["APPROVE", "REJECT"]
+    reason: str | None = Field(default=None, max_length=256)
+
+
+class HitlDecisionResponseDTO(BaseModel):
+    """Result of operator HITL decision (matching frontend HitlDecisionResponseSchema)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    proposal_id: str
+    outcome: Literal[
+        "RISK_APPROVED_ORDER_CREATED",
+        "RISK_REJECTED",
+        "PROPOSAL_EXPIRED",
+        "REJECTED_BY_OPERATOR",
+        "KILL_SWITCH_ACTIVE",
+    ]
+    order_id: str | None = None
+    rejection_codes: list[str] = Field(default_factory=list)
