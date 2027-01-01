@@ -91,3 +91,19 @@ class MLPredictionDTO(BaseModel):
     drift_detected: bool = False
     status: Literal["ok", "insufficient_data", "model_unavailable", "drifted"]
     predicted_at_utc: datetime
+
+
+class FundamentalAssessmentDTO(BaseModel):
+    """Deterministic macro and economic-calendar bias assessment (Zone 2)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    symbol: str = Field(pattern=r"^[A-Z]{6}$")
+    as_of_utc: datetime
+    news_blackout_active: bool = False
+    blocking_event_title: str | None = None
+    bias_score: Decimal = Field(ge=-1, le=1)
+    sentiment_label: Literal["BULLISH", "BEARISH", "NEUTRAL"]
+    generator_type: Literal["DETERMINISTIC", "LLM_ADVISORY"] = "DETERMINISTIC"
+    rationale: str
+    correlation_id: UUID
