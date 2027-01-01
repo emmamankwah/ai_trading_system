@@ -98,8 +98,8 @@ class LiveMT5DemoConfig:
     max_risk_usd: Decimal = Decimal("50.00")
     commission_per_lot: Decimal = Decimal("7.00")
     operator_id: str = "operator"
-    model_name: str = "eurusd_m15_dir"
-    model_version: str = "v1.0.0"
+    model_name: str | None = None
+    model_version: str = "v2.0.0"
     close_after_seconds: int | None = None
     max_tick_age_seconds: int = 15
     risk_policy_path: Path = Path("config/risk_policy.yaml")
@@ -124,6 +124,8 @@ class LiveDemoPreflightResult:
     tick_age_seconds: float
     tick_valid: bool
     tick_reject_reason: str | None
+    market_open: bool
+    market_status: str
     bars_fetched: int
     trend: str | None
     trend_strength: str | None
@@ -184,9 +186,11 @@ class LiveMT5DemoTradeRunner:
         self._broker_offset_seconds: int | None = None
 
     def _normalize_ts(self, broker_ts_utc: datetime, now_utc: datetime) -> datetime:
+        # Only normalize whole-hour offsets where the broker server clock is AHEAD of UTC
+        # (e.g. MetaQuotes UTC+2 / UTC+3). Never shift a stale past tick forward to appear fresh.
         if self._broker_offset_seconds is None:
             detected = _detect_whole_hour_offset(broker_ts_utc, now_utc)
-            if detected != 0:
+            if detected > 0:
                 self._broker_offset_seconds = detected
             else:
                 return broker_ts_utc
@@ -195,8 +199,15 @@ class LiveMT5DemoTradeRunner:
     def _load_ml_agent(self, model_dir: Path | None) -> tuple[MLAdvisoryAgent, str | None]:
         if model_dir is None or not model_dir.exists():
             return MLAdvisoryAgent(MLInferenceService(artifact=None)), None
-        artifact_path = model_dir / f"{self._cfg.model_name}__{self._cfg.model_version}.json"
-        if not artifact_path.exists():
+        base_name = (
+            self._cfg.model_name
+            or f"{self._cfg.symbol.lower()}_{self._cfg.timeframe.value.lower()}_dir"
+        )
+        candidates = [model_dir / f"{base_name}__{self._cfg.model_version}.json"]
+        if self._cfg.model_version != "v1.0.0":
+            candidates.append(model_dir / f"{base_name}__v1.0.0.json")
+        artifact_path = next((p for p in candidates if p.exists()), None)
+        if artifact_path is None:
             return MLAdvisoryAgent(MLInferenceService(artifact=None)), None
         try:
             reg = ModelRegistry(model_dir)
@@ -439,6 +450,18 @@ class LiveMT5DemoTradeRunner:
                 news_blackout_active=fa.news_blackout_active,
             )
 
+        if val_res.is_valid:
+            market_open = True
+            market_status = "OPEN_LIVE_TICKS"
+        elif tick_age > 60.0:
+            market_open = False
+            market_status = (
+                f"BROKER_MARKET_CLOSED (last tick {tick_ts.isoformat()}, age={int(tick_age)}s)"
+            )
+        else:
+            market_open = False
+            market_status = f"DEGRADED ({val_res.reject_reason})"
+
         preflight = LiveDemoPreflightResult(
             gateway_status=gw_status,
             demo_mode=gw_mode,
@@ -455,6 +478,8 @@ class LiveMT5DemoTradeRunner:
             tick_age_seconds=round(tick_age, 2),
             tick_valid=val_res.is_valid,
             tick_reject_reason=val_res.reject_reason,
+            market_open=market_open,
+            market_status=market_status,
             bars_fetched=len(bars),
             trend=snapshot.trend,
             trend_strength=snapshot.trend_strength,
@@ -773,6 +798,8 @@ def summarize_preflight(p: LiveDemoPreflightResult) -> dict[str, Any]:
         "tick_age_seconds": p.tick_age_seconds,
         "tick_valid": p.tick_valid,
         "tick_reject_reason": p.tick_reject_reason,
+        "market_open": p.market_open,
+        "market_status": p.market_status,
         "bars_fetched": p.bars_fetched,
         "trend": p.trend,
         "trend_strength": p.trend_strength,

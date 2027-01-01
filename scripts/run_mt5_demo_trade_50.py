@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 import tempfile
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -28,11 +29,14 @@ def main() -> int:
     parser.add_argument("--risk-usd", default="50.00")
     parser.add_argument("--risk-env", type=Path, default=Path(".env.risk.local"))
     parser.add_argument("--model-dir", type=Path, default=Path("data/models"))
+    parser.add_argument("--model-version", default="v2.0.0")
     parser.add_argument(
         "--output-json", type=Path, default=Path("data/reports/mt5_demo_trade_telemetry.json")
     )
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--approve", action="store_true")
+    parser.add_argument("--wait-for-open", action="store_true")
+    parser.add_argument("--poll-seconds", type=int, default=5)
     parser.add_argument("--close-after-seconds", type=int, default=None)
     parser.add_argument("--max-tick-age-seconds", type=int, default=15)
     args = parser.parse_args()
@@ -54,6 +58,7 @@ def main() -> int:
         symbol=args.symbol.upper(),
         timeframe=Timeframe(args.timeframe),
         max_risk_usd=Decimal(args.risk_usd),
+        model_version=args.model_version,
         close_after_seconds=args.close_after_seconds,
         max_tick_age_seconds=args.max_tick_age_seconds,
     )
@@ -64,8 +69,24 @@ def main() -> int:
     )
     preflight_only = args.preflight_only or not args.approve
     with tempfile.TemporaryDirectory() as td:
+        sentinel = Path(td) / "KILL_SWITCH.LOCK"
+        if args.wait_for_open:
+            while True:
+                check = runner.run(
+                    sentinel_path=sentinel,
+                    model_dir=args.model_dir,
+                    preflight_only=True,
+                )
+                if check.preflight.tick_valid:
+                    break
+                print(
+                    f"Waiting for live ticks on {cfg.symbol}: {check.preflight.market_status} "
+                    f"(retrying in {args.poll_seconds}s)",
+                    flush=True,
+                )
+                time.sleep(max(1, args.poll_seconds))
         res = runner.run(
-            sentinel_path=Path(td) / "KILL_SWITCH.LOCK",
+            sentinel_path=sentinel,
             model_dir=args.model_dir,
             output_json_path=args.output_json,
             preflight_only=preflight_only,

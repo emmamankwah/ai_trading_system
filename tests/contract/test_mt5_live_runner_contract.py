@@ -91,6 +91,7 @@ def test_gateway_reconciliation_routes_and_live_runner_roundtrip(tmp_path: Path)
             gateway_url="http://127.0.0.1:8787",
             symbol="EURUSD",
             timeframe=Timeframe.M15,
+            model_version="v1.0.0",
             max_risk_usd=Decimal("50.00"),
             close_after_seconds=0,
         ),
