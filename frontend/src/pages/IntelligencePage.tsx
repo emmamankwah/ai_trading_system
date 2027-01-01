@@ -1,6 +1,7 @@
 import { HitlApprovalQueue } from '@/components/intelligence/HitlApprovalQueue';
 import { LlmBudgetStrip } from '@/components/intelligence/LlmBudgetStrip';
 import { SignalCard } from '@/components/intelligence/SignalCard';
+import { SignalPipelineStepper } from '@/components/intelligence/SignalPipelineStepper';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import {
   useHitlApprovals,
@@ -37,15 +38,11 @@ export function IntelligencePage() {
         </div>
       </div>
 
-      <section className="rounded-md border border-[#2A3444] bg-[#121821] p-4">
-        <h2 className="mb-1.5 text-sm font-semibold text-[#E6EDF3]">
+      <section className="space-y-2 rounded-md border border-[#2A3444] bg-[#121821] p-4">
+        <h2 className="text-sm font-semibold text-[#E6EDF3]">
           Decision Pipeline (No Self-Approval)
         </h2>
-        <p className="text-xs text-[#9AA7B4]">
-          Candle → Technical + Fundamental + ML → Strategy Proposal → Independent Evaluator (
-          <code>evaluator_id != strategy_id</code>) → Deterministic Risk Engine → Ed25519 Token →
-          Order
-        </p>
+        <SignalPipelineStepper activeStage={signals.data?.items.length ? 4 : 0} />
       </section>
 
       <LlmBudgetStrip budget={budget.data} usage={usage.data} />
