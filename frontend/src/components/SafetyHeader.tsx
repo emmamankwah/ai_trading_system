@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, HelpCircle, Lock, LogOut, Pause, ShieldAlert, Square } from 'lucide-react';
 import { HealthBadge } from '@/components/StatusBadge';
 import { useLogoutMutation } from '@/hooks/useAuthMutations';
-import { useMarketSession } from '@/hooks/useDashboardData';
+import { useAlerts, useMarketSession } from '@/hooks/useDashboardData';
 import { useAppStore } from '@/stores/appStore';
 import type { KillSwitchStatus, SessionInfo, SystemHealth } from '@/types/domain';
 
@@ -27,6 +27,8 @@ export function SafetyHeader({
   const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
   const offsetWarning = useAppStore((s) => s.offsetWarning);
   const marketSession = useMarketSession();
+  const alerts = useAlerts();
+  const unackedCount = alerts.data?.filter((a) => !a.acked_at_utc).length ?? 0;
   const [utcTime, setUtcTime] = useState(() => new Date().toISOString().slice(11, 19));
 
   useEffect(() => {
@@ -163,6 +165,14 @@ export function SafetyHeader({
           <Link to="/system?component=risk">
             <HealthBadge level={health?.leds.risk ?? 'UNKNOWN'} label="Risk" />
           </Link>
+          {unackedCount > 0 && (
+            <Link
+              to="/system"
+              className="rounded border border-[#D29922]/50 bg-[#D29922]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E3B341]"
+            >
+              {unackedCount} alert{unackedCount === 1 ? '' : 's'}
+            </Link>
+          )}
         </div>
       </div>
 
