@@ -8,6 +8,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from pydantic import BaseModel
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -327,6 +328,19 @@ class MT5DemoGateway:
         return status_order(OrderStatus.BROKER_REJECTED, result.retcode), None
 
 
+class _ExecutePayload(BaseModel):
+    request: OrderRequest
+    token: RiskApprovalToken
+
+
+class _ClosePayload(BaseModel):
+    symbol: str
+    side: str
+    volume_lots: Decimal
+    price: Decimal
+    reason: str = "manual_close"
+
+
 def create_gateway_app(
     gateway: MT5DemoGateway,
     *,
@@ -339,7 +353,6 @@ def create_gateway_app(
     a non-empty `ipc_auth_token` is supplied.
     """
     from fastapi import FastAPI, Header, HTTPException, Query, status
-    from pydantic import BaseModel
 
     app = FastAPI(title="MT5 Demo Gateway", version="0.1.0")
     allowed_tf = {"M1", "M5", "M15", "H1", "H4", "D1"}
@@ -353,17 +366,6 @@ def create_gateway_app(
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid IPC auth token"
             )
-
-    class _ExecutePayload(BaseModel):
-        request: OrderRequest
-        token: RiskApprovalToken
-
-    class _ClosePayload(BaseModel):
-        symbol: str
-        side: str
-        volume_lots: Decimal
-        price: Decimal
-        reason: str = "manual_close"
 
     @app.get("/v1/health")
     def health() -> dict[str, object]:
