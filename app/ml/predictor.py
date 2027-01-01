@@ -21,7 +21,9 @@ class _DriftReportLike(Protocol):
 
 
 class _DriftMonitorLike(Protocol):
-    def check(self, standardized_row: np.ndarray[Any, np.dtype[np.float64]]) -> _DriftReportLike: ...
+    def check(
+        self, standardized_row: np.ndarray[Any, np.dtype[np.float64]]
+    ) -> _DriftReportLike: ...
 
 
 class MLInferenceService:

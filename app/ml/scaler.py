@@ -40,7 +40,8 @@ class StandardFeatureScaler:
             raise ValueError(
                 f"Expected 2D array with {self._mean.shape[0]} features, got shape {arr.shape}"
             )
-        return ((arr - self._mean) / self._std).astype(np.float64)
+        result: np.ndarray[Any, np.dtype[np.float64]] = (arr - self._mean) / self._std
+        return result.astype(np.float64)
 
     def fit_transform(
         self, x: np.ndarray[Any, np.dtype[np.float64]]

@@ -93,7 +93,9 @@ class WalkForwardValidator:
         splits: list[tuple[int, int, int, int]] = []
         for idx in range(self._n_splits):
             val_start = self._min_train_size + gap + idx * val_size
-            val_end = n_samples if idx == self._n_splits - 1 else min(n_samples, val_start + val_size)
+            val_end = (
+                n_samples if idx == self._n_splits - 1 else min(n_samples, val_start + val_size)
+            )
             train_end = val_start - gap
             if train_end < self._min_train_size or val_end <= val_start:
                 continue

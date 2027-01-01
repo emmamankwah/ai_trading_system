@@ -7,7 +7,9 @@ from typing import Any
 import numpy as np
 
 
-def _stable_softmax(logits: np.ndarray[Any, np.dtype[np.float64]]) -> np.ndarray[Any, np.dtype[np.float64]]:
+def _stable_softmax(
+    logits: np.ndarray[Any, np.dtype[np.float64]],
+) -> np.ndarray[Any, np.dtype[np.float64]]:
     shifted = logits - np.max(logits, axis=1, keepdims=True)
     exp = np.exp(shifted)
     denom = np.sum(exp, axis=1, keepdims=True)

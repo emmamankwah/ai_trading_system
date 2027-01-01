@@ -42,7 +42,11 @@ def build_directional_labels(
 
     current = arr[:-horizon]
     future = arr[horizon:]
-    if np.any(current <= 0.0) or not np.all(np.isfinite(current)) or not np.all(np.isfinite(future)):
+    if (
+        np.any(current <= 0.0)
+        or not np.all(np.isfinite(current))
+        or not np.all(np.isfinite(future))
+    ):
         raise ValueError("closes must contain strictly positive finite prices")
 
     fwd_ret_bps = ((future - current) / current) * 10_000.0
