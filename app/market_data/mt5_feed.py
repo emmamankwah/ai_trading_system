@@ -14,7 +14,9 @@ from typing import Any
 
 import httpx
 
-from app.domain.enums import Timeframe
+from app.core.event_bus import EventBus
+from app.domain.enums import ExecutionMode, Timeframe
+from app.domain.events import EventEnvelope
 from app.domain.market import CandleEvent, InstrumentDTO, TickEvent
 from app.market_data.calendar_feed import EventBroadcaster
 from app.market_data.candle_builder import CandleBuilder
@@ -96,6 +98,8 @@ class MT5MarketFeedWorker:
         timeframes: tuple[Timeframe, ...] = STANDARD_TIMEFRAMES,
         validator: DataQualityValidator | None = None,
         http_client: httpx.AsyncClient | None = None,
+        event_bus: EventBus | None = None,
+        execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM,
     ) -> None:
         self._gateway_url = gateway_url.rstrip("/")
         self._store = market_store
@@ -106,6 +110,8 @@ class MT5MarketFeedWorker:
         self._validator = validator or DataQualityValidator()
         self._http_client = http_client
         self._owns_client = http_client is None
+        self._event_bus = event_bus
+        self._execution_mode = execution_mode
         self._builders: dict[tuple[str, Timeframe], CandleBuilder] = {}
         self._backfilled = False
         self._broker_offset_seconds: int | None = None
@@ -249,10 +255,38 @@ class MT5MarketFeedWorker:
                 continue
             self._store.record_tick(tick)
             accepted += 1
+            if self._event_bus is not None:
+                await self._event_bus.publish(
+                    EventEnvelope(
+                        event_type="market.tick.valid",
+                        idempotency_key=f"tick:{tick.symbol}:{tick.ts_utc.isoformat()}",
+                        source_service="mt5_market_feed",
+                        execution_mode=self._execution_mode,
+                        payload=tick,
+                    )
+                )
             for tf in self._timeframes:
                 closed = self._get_builder(inst, tf).ingest_tick(tick)
                 if closed is not None:
                     self._store.record_candle(closed)
+                    if self._event_bus is not None:
+                        await self._event_bus.publish(
+                            EventEnvelope(
+                                event_type="market.candle.closed",
+                                idempotency_key=(
+                                    f"candle:{closed.symbol}:{closed.timeframe.value}:"
+                                    f"{closed.open_time_utc.isoformat()}"
+                                ),
+                                source_service="mt5_market_feed",
+                                execution_mode=self._execution_mode,
+                                payload=closed,
+                            )
+                        )
+                    await self._ws_hub.broadcast(
+                        "market",
+                        "market.candle.closed",
+                        closed.model_dump(mode="json"),
+                    )
             await self._ws_hub.broadcast("market", "market.tick.valid", _tick_ws_payload(tick))
         if accepted > 0:
             self._last_tick_utc = datetime.now(UTC)
