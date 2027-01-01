@@ -202,6 +202,9 @@ def create_app(
         event_bus=event_bus,
         on_sl_hit=risk_engine.record_sl_hit,
     )
+    async def _notify_dashboard(event_type: str, payload: dict[str, object]) -> None:
+        await ws_hub.broadcast("dashboard", event_type, payload)
+
     ai_coordinator = AIEngineCoordinator(
         market_store=market_store,
         event_bus=event_bus,
@@ -211,6 +214,7 @@ def create_app(
         kill_switch=ks,
         calendar_guard=calendar_guard,
         automation_mode=cfg.automation_mode,
+        notify_dashboard=_notify_dashboard,
     )
     ta_service.register()
     position_monitor.register()
