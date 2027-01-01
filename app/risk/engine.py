@@ -135,11 +135,12 @@ class DeterministicRiskEngine:
             ok(2, "Data Freshness", f"{age_sec:.1f}s", f"<={tick.stale_threshold_ms / 1000.0:.1f}s")
 
         # Gate 3: Spread & blackouts
-        median_cap_hit = (
-            rolling_median_spread_pips is not None
-            and rolling_median_spread_pips > 0
-            and tick.spread_pips > (rolling_median_spread_pips * Decimal("2.5"))
+        median_limit = (
+            rolling_median_spread_pips * Decimal("2.5")
+            if rolling_median_spread_pips is not None and rolling_median_spread_pips > 0
+            else None
         )
+        median_cap_hit = median_limit is not None and tick.spread_pips > median_limit
         if tick.spread_pips > instrument.max_spread_pips:
             fail(
                 3,
@@ -154,7 +155,7 @@ class DeterministicRiskEngine:
                 "Rolling Median Spread Spike",
                 "SPREAD_TOO_WIDE",
                 str(tick.spread_pips),
-                f"<={rolling_median_spread_pips * Decimal('2.5')}",
+                f"<={median_limit}",
             )
         elif session_blocked:
             fail(3, "Session Guard", "SESSION_BLOCKED", "closed", "tradable")
