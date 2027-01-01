@@ -6,6 +6,8 @@ Startup defaults to LOCKED_OUT. Manual-only human re-arm requires Gate 1 pre-fli
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -38,6 +40,18 @@ _ALLOWED_TRANSITIONS: dict[KillSwitchState, set[KillSwitchState]] = {
 }
 
 
+@dataclass(frozen=True)
+class PreflightContext:
+    """Live runtime health inputs evaluated by KillSwitchController Gate 1 pre-flight."""
+
+    execution_mode_label: str = "paper_sim"
+    mt5_demo_verified: bool | None = None
+    feeds_fresh: bool = True
+    drawdown_within_limits: bool = True
+    unreconciled_orders_count: int = 0
+    ntp_skew_ms: int = 0
+
+
 class KillSwitchController:
     """In-process authoritative kill-switch state machine backed by OS sentinel + audit log."""
 
@@ -47,10 +61,12 @@ class KillSwitchController:
         sentinel_path: Path,
         audit_log: InMemoryAuditLog,
         initial_state: KillSwitchState = KillSwitchState.LOCKED_OUT,
+        preflight_provider: Callable[[], PreflightContext] | None = None,
     ) -> None:
         self._sentinel_path = sentinel_path
         self._audit = audit_log
         self._state = initial_state
+        self._preflight_provider = preflight_provider
         self._updated_at = datetime.now(UTC)
         self._updated_by = "system_startup"
         self._trigger_source: str | None = "startup_default"
@@ -79,20 +95,49 @@ class KillSwitchController:
             flatten_progress=None,
         )
 
+    def set_preflight_provider(self, provider: Callable[[], PreflightContext]) -> None:
+        self._preflight_provider = provider
+
     def evaluate_preflight(self) -> RearmPreflightDTO:
         """Evaluate Gate 1 pre-flight checks (always fails closed on OS sentinel)."""
         sentinel_cleared = not self.sentinel_present
+        ctx = self._preflight_provider() if self._preflight_provider is not None else None
+        if ctx is None:
+            mt5_ok, mt5_na, mt5_detail = (
+                True,
+                True,
+                "paper_sim mode (MT5 demo gateway deferred to Phase 4)",
+            )
+            feeds_ok, feeds_detail = True, "paper_sim idle (no active market feeds required yet)"
+            dd_ok, dd_detail = True, "No drawdown breakers tripped"
+            unrec, ntp_ms = 0, 0
+        else:
+            is_paper = ctx.execution_mode_label == "paper_sim"
+            mt5_na = is_paper and ctx.mt5_demo_verified is None
+            mt5_ok = True if mt5_na else bool(ctx.mt5_demo_verified)
+            mt5_detail = (
+                "paper_sim mode (MT5 not required)"
+                if mt5_na
+                else ("MT5 demo verified" if mt5_ok else "MT5 demo verification failed")
+            )
+            feeds_ok = ctx.feeds_fresh
+            feeds_detail = "Market feeds fresh" if feeds_ok else "Market feeds stale"
+            dd_ok = ctx.drawdown_within_limits
+            dd_detail = "Drawdown within policy" if dd_ok else "Drawdown breaker exceeded"
+            unrec = ctx.unreconciled_orders_count
+            ntp_ms = ctx.ntp_skew_ms
+
         checks = [
             RearmPreflightCheck(
                 id="MT5_DEMO_VERIFIED",
-                passed=True,
-                not_applicable=True,
-                detail="paper_sim mode (MT5 demo gateway deferred to Phase 4)",
+                passed=mt5_ok,
+                not_applicable=mt5_na,
+                detail=mt5_detail,
             ),
             RearmPreflightCheck(
                 id="FEEDS_FRESH",
-                passed=True,
-                detail="paper_sim idle (no active market feeds required yet)",
+                passed=feeds_ok,
+                detail=feeds_detail,
             ),
             RearmPreflightCheck(
                 id="DB_AUDIT_HEALTHY",
@@ -101,13 +146,13 @@ class KillSwitchController:
             ),
             RearmPreflightCheck(
                 id="RISK_WITHIN_LIMITS",
-                passed=True,
-                detail="No drawdown breakers tripped",
+                passed=dd_ok,
+                detail=dd_detail,
             ),
             RearmPreflightCheck(
                 id="ZERO_UNRECONCILED",
-                passed=True,
-                detail="0 UNKNOWN_RECONCILING orders",
+                passed=(unrec == 0),
+                detail=f"{unrec} UNKNOWN_RECONCILING orders",
             ),
             RearmPreflightCheck(
                 id="OS_SENTINEL_CLEARED",
@@ -120,8 +165,8 @@ class KillSwitchController:
             ),
             RearmPreflightCheck(
                 id="NTP_SKEW_OK",
-                passed=True,
-                detail="Local clock skew <= 2000ms",
+                passed=(abs(ntp_ms) <= 2000),
+                detail=f"Local clock skew {ntp_ms}ms (limit <= 2000ms)",
             ),
         ]
         return RearmPreflightDTO(
