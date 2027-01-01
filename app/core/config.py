@@ -2,13 +2,29 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.domain.enums import ExecutionMode
+from app.domain.enums import ExecutionMode, Timeframe
+
+
+class AgentRuntimeSettings(BaseSettings):
+    """Settings scoped strictly to Trust Zone 2 (ML / Strategies / Advisory Agents)."""
+
+    model_config = SettingsConfigDict(env_prefix="AI_", extra="ignore")
+
+    runtime_llm_enabled: Literal[False] = False
+    agents_config_path: Path = Path("config/agents.yaml")
+    ml_models_dir: Path = Path("models/trained_models")
+    ml_min_confidence: Decimal = Field(default=Decimal("0.55"), ge=0, le=1)
+    strategy_timeframes: list[Timeframe] = Field(default_factory=lambda: [Timeframe.M15])
+    automation_mode: Literal["semi_auto", "auto"] = "semi_auto"
+    daily_llm_usd_cap: Decimal = Field(default=Decimal("0.00"), ge=0)
+    monthly_llm_usd_cap: Decimal = Field(default=Decimal("0.00"), ge=0)
 
 
 class RiskEngineSettings(BaseSettings):
@@ -29,6 +45,7 @@ class ExecutionCoreSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="EXEC_", extra="ignore")
 
     execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM
+    automation_mode: Literal["semi_auto", "auto"] = "semi_auto"
     database_url: SecretStr | None = None
     mt5_gateway_url: str = "http://127.0.0.1:8787"
 
@@ -42,6 +59,7 @@ class ApiControlSettings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     execution_mode: ExecutionMode = ExecutionMode.PAPER_SIM
+    automation_mode: Literal["semi_auto", "auto"] = "semi_auto"
     live_trading_enabled: Literal[False] = False
     runtime_llm_enabled: Literal[False] = False
     allowed_origins: list[str] = Field(
