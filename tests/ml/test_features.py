@@ -67,3 +67,27 @@ def test_feature_extractor_empty_input() -> None:
     fm = FeatureExtractor().extract([])
     assert fm.matrix.shape == (0, len(FEATURE_NAMES))
     assert fm.timestamps == ()
+
+
+@pytest.mark.backtest
+def test_feature_extractor_is_invariant_to_future_perturbation() -> None:
+    bars = make_synthetic_candles(240)
+    cutoff = 215
+    perturbed = list(bars)
+    for i in range(cutoff + 1, len(perturbed)):
+        b = perturbed[i]
+        perturbed[i] = b.model_copy(
+            update={
+                "open": b.open + Decimal("0.25000"),
+                "high": b.high + Decimal("0.30000"),
+                "low": b.low + Decimal("0.20000"),
+                "close": b.close + Decimal("0.28000"),
+                "tick_volume": b.tick_volume * 99,
+            }
+        )
+
+    fm_orig = FeatureExtractor().extract(bars)
+    fm_pert = FeatureExtractor().extract(perturbed)
+    assert np.array_equal(
+        fm_orig.matrix[: cutoff + 1], fm_pert.matrix[: cutoff + 1], equal_nan=True
+    )
