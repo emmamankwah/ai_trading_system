@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { TradeReportDetailPanel } from '@/components/reports';
 import { QueryPanelState } from '@/components/StatePanel';
-import { useAuditEvents } from '@/hooks/useDashboardData';
+import { useAuditEvents, useSignalDetail, useTradeReportDetail } from '@/hooks/useDashboardData';
 import { useAppStore } from '@/stores/appStore';
 import { UUID_REGEX } from '@/types/domain';
 
@@ -23,6 +24,8 @@ export function InspectorDrawer() {
   }, [rawId, isValid, pushToast, searchParams, setSearchParams]);
 
   const audit = useAuditEvents(isValid ? rawId : null);
+  const signal = useSignalDetail(isValid ? rawId : null);
+  const report = useTradeReportDetail(isValid ? rawId : null);
 
   function close() {
     const next = new URLSearchParams(searchParams);
@@ -53,6 +56,17 @@ export function InspectorDrawer() {
           </div>
 
           <div className="mt-4 space-y-4">
+            {report.data && <TradeReportDetailPanel report={report.data} />}
+            {signal.data && !report.data && (
+              <section className="rounded border border-[#2A3444] bg-[#0B0F14] p-3 text-xs">
+                <div className="font-semibold text-[#E6EDF3]">
+                  Signal: {signal.data.symbol} {signal.data.action} ({signal.data.confidence})
+                </div>
+                {signal.data.explanation && (
+                  <p className="mt-1 text-[#9AA7B4]">{signal.data.explanation.summary}</p>
+                )}
+              </section>
+            )}
             <QueryPanelState
               isLoading={audit.isLoading}
               error={audit.error}
