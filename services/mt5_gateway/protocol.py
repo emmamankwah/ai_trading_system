@@ -53,6 +53,44 @@ class BrokerOrderResult:
     comment: str = ""
 
 
+@dataclass(frozen=True)
+class BrokerAccountFinancials:
+    balance: Decimal
+    equity: Decimal
+    margin: Decimal
+    free_margin: Decimal
+    margin_level: Decimal | None
+    currency: str
+    leverage: int
+
+
+@dataclass(frozen=True)
+class BrokerDeal:
+    deal_ticket: str
+    order_ticket: str
+    position_ticket: str
+    symbol: str
+    side: str
+    volume_lots: Decimal
+    price: Decimal
+    profit: Decimal
+    commission: Decimal
+    swap: Decimal
+    time_utc: datetime
+
+
+@dataclass(frozen=True)
+class BrokerSymbolSpec:
+    symbol: str
+    point: Decimal
+    digits: int
+    contract_size: Decimal
+    volume_min: Decimal
+    volume_max: Decimal
+    volume_step: Decimal
+    stops_level: int
+
+
 class MT5ClientProtocol(Protocol):
     """Protocol implemented by FakeMT5Client (CI) and RealMT5Client (Windows staging)."""
 
@@ -62,7 +100,13 @@ class MT5ClientProtocol(Protocol):
 
     def get_account_snapshot(self) -> AccountSnapshot: ...
 
+    def get_account_financials(self) -> BrokerAccountFinancials: ...
+
+    def get_symbol_spec(self, symbol: str) -> BrokerSymbolSpec | None: ...
+
     def list_positions(self) -> list[BrokerPosition]: ...
+
+    def list_recent_deals(self, since_utc: datetime) -> list[BrokerDeal]: ...
 
     def get_tick(self, symbol: str) -> BrokerTick | None: ...
 
@@ -88,6 +132,18 @@ class MT5ClientProtocol(Protocol):
         price: Decimal,
         stop_loss: Decimal,
         take_profit: Decimal,
+        magic: int,
+        comment: str,
+    ) -> BrokerOrderResult: ...
+
+    def close_position(
+        self,
+        *,
+        ticket: str,
+        symbol: str,
+        side: str,
+        volume_lots: Decimal,
+        price: Decimal,
         magic: int,
         comment: str,
     ) -> BrokerOrderResult: ...
