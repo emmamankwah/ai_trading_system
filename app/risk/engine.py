@@ -250,7 +250,45 @@ class DeterministicRiskEngine:
                     approved_lots = lots
                     ok(6, "Position Sizing", str(lots), f">={instrument.min_lot}")
 
-        # Gate 7: Position count cap
+        # Gate 7: Position count, per-pair, single-currency, total risk, and leverage caps
+        active_positions = open_positions or []
+        pair_count = sum(1 for p in active_positions if p.symbol == proposal.symbol)
+        base_ccy = proposal.symbol[:3]
+        quote_ccy = proposal.symbol[3:6]
+        ccy_risk_pct = Decimal("0")
+        total_risk_pct = Decimal("0")
+        notional_usd = Decimal("0")
+        for p in active_positions:
+            p_sl_dist = abs(p.entry_price - p.current_sl)
+            p_pip = Decimal("0.01") if p.symbol.endswith("JPY") else Decimal("0.0001")
+            p_sl_pips = p_sl_dist / p_pip if p_pip > 0 else Decimal("0")
+            p_pip_val = compute_pip_value_per_std_lot(
+                symbol=p.symbol,
+                pip_size=p_pip,
+                contract_size=instrument.contract_size,
+                entry_price=p.entry_price,
+            )
+            p_risk = (p_sl_pips * p_pip_val * p.remaining_lot)
+            p_risk_pct = (
+                (p_risk / portfolio.equity) * Decimal("100")
+                if portfolio.equity > 0
+                else Decimal("100")
+            )
+            total_risk_pct += p_risk_pct
+            if base_ccy in {p.symbol[:3], p.symbol[3:6]} or quote_ccy in {
+                p.symbol[:3],
+                p.symbol[3:6],
+            }:
+                ccy_risk_pct += p_risk_pct
+            notional_usd += p.remaining_lot * instrument.contract_size
+
+        cand_risk_pct = self._policy.risk_per_trade_pct
+        cand_notional = (approved_lots or Decimal("0")) * instrument.contract_size
+        eff_leverage = (
+            (notional_usd + cand_notional) / portfolio.equity
+            if portfolio.equity > 0
+            else Decimal("999")
+        )
         if portfolio.open_positions_count >= self._policy.max_open_positions:
             fail(
                 7,
@@ -259,10 +297,36 @@ class DeterministicRiskEngine:
                 str(portfolio.open_positions_count),
                 f"<{self._policy.max_open_positions}",
             )
+        elif pair_count >= 1:
+            fail(7, "Per-Pair Limit", "PAIR_EXPOSURE_EXCEEDED", str(pair_count), "<1")
+        elif (ccy_risk_pct + cand_risk_pct) > self._policy.max_currency_exposure_pct:
+            fail(
+                7,
+                "Single-Currency Exposure",
+                "CURRENCY_EXPOSURE_EXCEEDED",
+                f"{ccy_risk_pct + cand_risk_pct:.2f}%",
+                f"<={self._policy.max_currency_exposure_pct}%",
+            )
+        elif (total_risk_pct + cand_risk_pct) > self._policy.max_total_open_risk_pct:
+            fail(
+                7,
+                "Total Open Risk",
+                "TOTAL_RISK_EXCEEDED",
+                f"{total_risk_pct + cand_risk_pct:.2f}%",
+                f"<={self._policy.max_total_open_risk_pct}%",
+            )
+        elif eff_leverage > self._policy.max_effective_leverage:
+            fail(
+                7,
+                "Effective Leverage",
+                "LEVERAGE_CAP_EXCEEDED",
+                f"{eff_leverage:.2f}x",
+                f"<={self._policy.max_effective_leverage}x",
+            )
         else:
             ok(
                 7,
-                "Open Positions",
+                "Open Positions & Exposure",
                 str(portfolio.open_positions_count),
                 f"<{self._policy.max_open_positions}",
             )
