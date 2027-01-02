@@ -97,18 +97,23 @@ export function KillSwitchRearmDialog({ open, onOpenChange }: Props) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-xl -translate-x-1/2 -translate-y-1/2 rounded-md border border-[#2A3444] bg-[#121821] p-6 shadow-2xl">
-          <div className="flex items-center gap-2 text-[#E6EDF3]">
-            <Lock className="h-5 w-5 text-[#D29922]" aria-hidden="true" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border border-hairline bg-surface-1 p-6 shadow-2xl">
+          <div className="flex items-center gap-2 text-fg-primary">
+            <Lock className="h-5 w-5 text-gov-warning" aria-hidden="true" />
             <Dialog.Title className="text-base font-semibold">
               Two-Gate Kill Switch Re-Arm ({gate === 1 ? 'Gate 1: Pre-Flight' : 'Gate 2: Attestation'})
             </Dialog.Title>
           </div>
+          <Dialog.Description className="mt-1.5 text-xs text-fg-secondary">
+            {gate === 1
+              ? 'Verify all server pre-flight checks pass before unlocking operator attestation.'
+              : 'Record a resolution note, exact attestation phrase, and step-up password to re-arm demo trading.'}
+          </Dialog.Description>
 
           {errorMsg && (
             <div
               role="alert"
-              className="mt-3 rounded border border-[#F85149]/50 bg-[#F85149]/10 p-2.5 text-xs text-[#F85149]"
+              className="mt-3 rounded border border-gov-negative/55 bg-gov-negative/12 p-2.5 text-xs text-gov-negative"
             >
               {errorMsg}
             </div>
