@@ -36,34 +36,36 @@ export function InspectorDrawer() {
   return (
     <Dialog.Root open={Boolean(rawId && isValid)} onOpenChange={(o) => !o && close()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed top-12 right-0 bottom-0 z-50 w-full max-w-[480px] overflow-y-auto border-l border-[#2A3444] bg-[#121821] p-5 shadow-2xl">
-          <div className="flex items-center justify-between border-b border-[#2A3444] pb-3">
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 w-full max-w-[480px] overflow-y-auto border-l border-hairline bg-surface-1 p-5 shadow-2xl">
+          <div className="flex items-center justify-between border-b border-hairline pb-3">
             <div>
-              <Dialog.Title className="text-sm font-semibold text-[#E6EDF3]">
+              <Dialog.Title className="text-sm font-semibold text-fg-primary">
                 Correlation Inspector
               </Dialog.Title>
-              <p className="mt-0.5 font-mono-num text-xs text-[#9AA7B4]">{rawId}</p>
+              <Dialog.Description className="mt-0.5 font-mono-num text-xs text-fg-secondary">
+                {rawId}
+              </Dialog.Description>
             </div>
             <button
               type="button"
               onClick={close}
               aria-label="Close inspector"
-              className="rounded p-1 text-[#9AA7B4] hover:bg-[#1A2230] hover:text-[#E6EDF3]"
+              className="rounded p-1 text-fg-secondary hover:bg-surface-2 hover:text-fg-primary"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
           <div className="mt-4 space-y-4">
             {report.data && <TradeReportDetailPanel report={report.data} />}
             {signal.data && !report.data && (
-              <section className="rounded border border-[#2A3444] bg-[#0B0F14] p-3 text-xs">
-                <div className="font-semibold text-[#E6EDF3]">
+              <section className="rounded border border-hairline bg-canvas p-3 text-xs">
+                <div className="font-semibold text-fg-primary">
                   Signal: {signal.data.symbol} {signal.data.action} ({signal.data.confidence})
                 </div>
                 {signal.data.explanation && (
-                  <p className="mt-1 text-[#9AA7B4]">{signal.data.explanation.summary}</p>
+                  <p className="mt-1 text-fg-secondary">{signal.data.explanation.summary}</p>
                 )}
               </section>
             )}
@@ -74,7 +76,7 @@ export function InspectorDrawer() {
               title="Signal & Audit Trace"
             />
             {audit.data && audit.data.items.length === 0 && (
-              <p className="text-xs text-[#9AA7B4]">
+              <p className="text-xs text-fg-secondary">
                 No audit events recorded for this correlation id.
               </p>
             )}
@@ -83,13 +85,13 @@ export function InspectorDrawer() {
                 {audit.data.items.map((ev) => (
                   <li
                     key={ev.seq_id}
-                    className="rounded border border-[#2A3444] bg-[#0B0F14] p-3 text-xs"
+                    className="rounded border border-hairline bg-canvas p-3 text-xs"
                   >
-                    <div className="flex items-center justify-between text-[#9AA7B4]">
-                      <span className="font-semibold text-[#E6EDF3]">{ev.event_type}</span>
+                    <div className="flex items-center justify-between text-fg-secondary">
+                      <span className="font-semibold text-fg-primary">{ev.event_type}</span>
                       <span className="font-mono-num">{ev.occurred_at_utc}</span>
                     </div>
-                    <div className="mt-1 text-[#9AA7B4]">
+                    <div className="mt-1 text-fg-secondary">
                       {ev.actor_zone} · {ev.entity_type}:{ev.entity_id}
                     </div>
                   </li>
