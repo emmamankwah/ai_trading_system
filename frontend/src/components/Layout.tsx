@@ -9,13 +9,16 @@ import {
   ChevronRight,
   Home,
   Layers,
+  Menu,
   Settings,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { InspectorDrawer } from '@/components/InspectorDrawer';
 import { KillSwitchRearmDialog } from '@/components/KillSwitchRearmDialog';
 import { KillSwitchTripDialog } from '@/components/KillSwitchTripDialog';
 import { SafetyHeader } from '@/components/SafetyHeader';
+import { ToastStack } from '@/components/ToastStack';
 import { DashboardWsClient, getQueryKeysForDashboardEvent } from '@/lib/ws';
 import {
   useKillSwitch,
