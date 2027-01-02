@@ -239,6 +239,8 @@ class LiveMT5DemoTradeRunner:
         preflight_only: bool = True,
         approved_by_human: bool = False,
         now_utc: datetime | None = None,
+        audit_log: AuditLogProtocol | None = None,
+        trading_repo: TradingRepository | None = None,
     ) -> LiveDemoExecutionResult:
         cfg = self._cfg
         now = (now_utc or datetime.now(UTC)).astimezone(UTC)
@@ -413,7 +415,7 @@ class LiveMT5DemoTradeRunner:
         evaluation = None
         decision = None
         token = None
-        audit = InMemoryAuditLog()
+        audit: AuditLogProtocol = audit_log or InMemoryAuditLog()
         ks = KillSwitchController(
             sentinel_path=sentinel_path,
             audit_log=audit,
@@ -433,6 +435,8 @@ class LiveMT5DemoTradeRunner:
             account_login=account_login,
         )
         if proposal is not None:
+            if not preflight_only and trading_repo is not None:
+                trading_repo.record_proposal(proposal)
             evaluator = DeterministicStrategyEvaluator()
             evaluation = evaluator.evaluate(
                 proposal=proposal,
@@ -441,6 +445,8 @@ class LiveMT5DemoTradeRunner:
                 instrument=inst,
                 now_utc=now,
             )
+            if not preflight_only and trading_repo is not None:
+                trading_repo.record_evaluation(evaluation)
             decision, token = re.evaluate(
                 proposal=proposal,
                 evaluation=evaluation,
@@ -450,6 +456,8 @@ class LiveMT5DemoTradeRunner:
                 now_utc=now,
                 news_blackout_active=fa.news_blackout_active,
             )
+            if not preflight_only and trading_repo is not None:
+                trading_repo.record_risk_decision(decision)
 
         if val_res.is_valid:
             market_open = True
@@ -535,7 +543,13 @@ class LiveMT5DemoTradeRunner:
             )
 
         # 6. Execute approved DEMO_MT5 order through isolated MT5DemoGateway
-        om = OrderManager(adapter=self._adapter, portfolio_manager=pm, audit_log=audit)
+        om = OrderManager(
+            adapter=self._adapter,
+            portfolio_manager=pm,
+            audit_log=audit,
+            trading_repo=trading_repo,
+            broker_account_id=account_login,
+        )
         open_order, open_fill, pos = om.submit_approved(
             decision=decision, token=token, instrument=inst, now_utc=now
         )
