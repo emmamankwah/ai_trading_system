@@ -2,13 +2,13 @@ import { WORKFLOW_TIMELINE } from '@/data/landingContent';
 
 export function WorkflowTimelineSection() {
   return (
-    <section className="border-b border-[#2A3444] bg-[#121821]/40 py-16 sm:py-20">
+    <section className="border-b border-hairline bg-surface-1/35 py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#58A6FF]">
+          <p className="text-xs font-bold uppercase tracking-wider text-accent-sky">
             Operator Flow
           </p>
-          <h2 className="text-2xl font-bold tracking-tight text-[#E6EDF3] sm:text-3xl">
+          <h2 className="text-2xl font-bold tracking-tight text-fg-primary sm:text-3xl">
             From OTP verification to audited execution
           </h2>
         </div>
@@ -17,13 +17,13 @@ export function WorkflowTimelineSection() {
           {WORKFLOW_TIMELINE.map((item) => (
             <li
               key={item.step}
-              className="rounded-lg border border-[#2A3444] bg-[#0B0F14] p-5"
+              className="rounded-lg border border-hairline bg-canvas p-5"
             >
-              <span className="font-mono-num text-xs font-bold text-[#58A6FF]">
+              <span className="font-mono-num text-xs font-bold text-accent-sky">
                 STEP {item.step}
               </span>
-              <h3 className="mt-2 text-sm font-bold text-[#E6EDF3]">{item.title}</h3>
-              <p className="mt-2 text-xs leading-relaxed text-[#9AA7B4]">{item.detail}</p>
+              <h3 className="mt-2 text-sm font-bold text-fg-primary">{item.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-fg-secondary">{item.detail}</p>
             </li>
           ))}
         </ol>
