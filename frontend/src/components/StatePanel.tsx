@@ -13,22 +13,22 @@ export function QueryPanelState({ isLoading, error, onRetry, title }: QueryPanel
     return (
       <div
         aria-busy="true"
-        className="rounded-md border border-[#2A3444] bg-[#121821] p-4"
+        className="rounded-md border border-hairline bg-surface-1 p-4"
       >
-        <div className="mb-2 h-4 w-40 animate-pulse rounded bg-[#1A2230]" />
-        <div className="h-12 w-full animate-pulse rounded bg-[#1A2230]" />
+        <div className="mb-2 h-4 w-40 animate-pulse rounded bg-surface-2" />
+        <div className="h-12 w-full animate-pulse rounded bg-surface-2" />
       </div>
     );
   }
 
   if (error instanceof BackendNotImplementedError) {
     return (
-      <div className="rounded-md border border-[#2A3444] bg-[#121821] p-4 text-sm">
-        <div className="flex items-center gap-2 font-medium text-[#9AA7B4]">
-          <Database className="h-4 w-4 text-[#58A6FF]" aria-hidden="true" />
+      <div className="rounded-md border border-hairline bg-surface-1 p-4 text-sm">
+        <div className="flex items-center gap-2 font-medium text-fg-secondary">
+          <Database className="h-4 w-4 text-accent-sky" aria-hidden="true" />
           <span>{title} — Backend endpoint not yet implemented</span>
         </div>
-        <p className="mt-1 text-xs text-[#7D8A99]">
+        <p className="mt-1 text-xs text-fg-muted">
           Awaiting FastAPI {error.producerPhase} delivery. No simulated or placeholder figures are
           displayed.
         </p>
@@ -43,10 +43,10 @@ export function QueryPanelState({ isLoading, error, onRetry, title }: QueryPanel
     return (
       <div
         role="alert"
-        className="rounded-md border border-[#F85149]/40 bg-[#F85149]/10 p-4 text-sm"
+        className="rounded-md border border-gov-negative/45 bg-gov-negative/12 p-4 text-sm"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-medium text-[#F85149]">
+          <div className="flex items-center gap-2 font-medium text-gov-negative">
             <AlertCircle className="h-4 w-4" aria-hidden="true" />
             <span>
               {title}: {code}
@@ -56,14 +56,14 @@ export function QueryPanelState({ isLoading, error, onRetry, title }: QueryPanel
             <button
               type="button"
               onClick={onRetry}
-              className="rounded border border-[#2A3444] bg-[#1A2230] px-2.5 py-1 text-xs text-[#E6EDF3] hover:bg-[#2A3444]"
+              className="rounded border border-hairline bg-surface-2 px-2.5 py-1 text-xs text-fg-primary hover:border-accent-sky/50 hover:bg-hairline"
             >
               Retry
             </button>
           )}
         </div>
-        <p className="mt-1 text-xs text-[#E6EDF3]">{msg}</p>
-        <p className="mt-1 font-mono-num text-[11px] text-[#9AA7B4]">request_id: {reqId}</p>
+        <p className="mt-1 text-xs text-fg-primary">{msg}</p>
+        <p className="mt-1 font-mono-num text-[11px] text-fg-secondary">request_id: {reqId}</p>
       </div>
     );
   }
@@ -73,10 +73,10 @@ export function QueryPanelState({ isLoading, error, onRetry, title }: QueryPanel
 
 export function EmptyStateCard({ message, detail }: { message: string; detail?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-[#2A3444] bg-[#121821] px-4 py-8 text-center">
-      <Clock className="mb-2 h-5 w-5 text-[#7D8A99]" aria-hidden="true" />
-      <p className="text-sm font-medium text-[#E6EDF3]">{message}</p>
-      {detail && <p className="mt-1 text-xs text-[#9AA7B4]">{detail}</p>}
+    <div className="flex flex-col items-center justify-center rounded-md border border-dashed border-hairline bg-surface-1 px-4 py-8 text-center">
+      <Clock className="mb-2 h-5 w-5 text-fg-muted" aria-hidden="true" />
+      <p className="text-sm font-medium text-fg-primary">{message}</p>
+      {detail && <p className="mt-1 text-xs text-fg-secondary">{detail}</p>}
     </div>
   );
 }
