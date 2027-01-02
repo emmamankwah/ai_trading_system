@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { SideBadge, SignedPnl } from '@/components/MarketBadges';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { OrderStatusBadge } from '@/components/StatusBadge';
 import {
