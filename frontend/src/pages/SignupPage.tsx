@@ -84,11 +84,11 @@ export function SignupPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span>
             Already registered?{' '}
-            <Link to="/login" className="font-semibold text-[#58A6FF] hover:underline">
+            <Link to="/login" className="font-semibold text-accent-sky hover:underline">
               Sign in
             </Link>
           </span>
-          <Link to="/" className="text-[#9AA7B4] hover:text-[#E6EDF3]">
+          <Link to="/" className="text-fg-secondary hover:text-fg-primary">
             ← Back to home
           </Link>
         </div>
