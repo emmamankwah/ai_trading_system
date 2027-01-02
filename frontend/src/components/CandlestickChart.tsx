@@ -85,8 +85,11 @@ export function CandlestickChart({
   liveTick,
   srZones,
   indicators,
-  height = 460,
+  height,
 }: Props) {
+  const themeId = useAppStore((s) => s.theme);
+  const chartPalette = useMemo(() => getThemeDefinition(themeId).chart, [themeId]);
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const bidLineRef = useRef<IPriceLine | null>(null);
@@ -120,7 +123,7 @@ export function CandlestickChart({
   const [hoveredHud, setHoveredHud] = useState<HudBar | null>(null);
   const hud = hoveredHud ?? latestHud;
 
-  // Build chart & overlays when completed bars or indicator toggles change (NOT on every tick).
+  // Build chart & overlays when completed bars, indicator toggles, or active theme change.
   useEffect(() => {
     const el = containerRef.current;
     if (!el || completedPoints.length === 0) return;
@@ -129,32 +132,39 @@ export function CandlestickChart({
     askLineRef.current = null;
 
     const minMove = Number((10 ** -priceDigits).toFixed(priceDigits));
+    const initialHeight = height ?? Math.max(320, el.clientHeight);
     const chart = createChart(el, {
       layout: {
-        background: { type: ColorType.Solid, color: '#0B0F14' },
-        textColor: '#9AA7B4',
+        background: { type: ColorType.Solid, color: chartPalette.background },
+        textColor: chartPalette.textColor,
         fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: '#151C26' },
-        horzLines: { color: '#151C26' },
+        vertLines: { color: chartPalette.gridColor },
+        horzLines: { color: chartPalette.gridColor },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
-        vertLine: { color: '#3B4859', labelBackgroundColor: '#1A2230' },
-        horzLine: { color: '#3B4859', labelBackgroundColor: '#1A2230' },
+        vertLine: {
+          color: chartPalette.crosshairColor,
+          labelBackgroundColor: chartPalette.crosshairLabelBg,
+        },
+        horzLine: {
+          color: chartPalette.crosshairColor,
+          labelBackgroundColor: chartPalette.crosshairLabelBg,
+        },
       },
       width: Math.max(300, el.clientWidth),
-      height,
+      height: initialHeight,
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
-        borderColor: '#2A3444',
+        borderColor: chartPalette.borderColor,
         rightOffset: 6,
       },
       rightPriceScale: {
-        borderColor: '#2A3444',
+        borderColor: chartPalette.borderColor,
         scaleMargins: {
           top: 0.08,
           bottom: indicators.volume ? 0.22 : 0.08,
@@ -165,11 +175,11 @@ export function CandlestickChart({
     const candleSeries = chart.addSeries(
       CandlestickSeries,
       {
-        upColor: '#26A69A',
-        downColor: '#EF5350',
+        upColor: chartPalette.upColor,
+        downColor: chartPalette.downColor,
         borderVisible: false,
-        wickUpColor: '#26A69A',
-        wickDownColor: '#EF5350',
+        wickUpColor: chartPalette.upColor,
+        wickDownColor: chartPalette.downColor,
         priceFormat: { type: 'price', precision: priceDigits, minMove },
       },
       0,
@@ -200,7 +210,7 @@ export function CandlestickChart({
         completedPoints.map((p) => ({
           time: p.time,
           value: p.volume,
-          color: p.close >= p.open ? 'rgba(38, 166, 154, 0.28)' : 'rgba(239, 83, 80, 0.28)',
+          color: p.close >= p.open ? chartPalette.volUpColor : chartPalette.volDownColor,
         })),
       );
     }
@@ -209,7 +219,13 @@ export function CandlestickChart({
     if (indicators.ema20) {
       const s = chart.addSeries(
         LineSeries,
-        { color: '#58A6FF', lineWidth: 1, priceLineVisible: false, lastValueVisible: true, title: 'EMA20' },
+        {
+          color: chartPalette.ema20Color,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          title: 'EMA20',
+        },
         0,
       );
       s.setData(computeEmaSeries(completedPoints, 20));
@@ -217,7 +233,13 @@ export function CandlestickChart({
     if (indicators.ema50) {
       const s = chart.addSeries(
         LineSeries,
-        { color: '#D29922', lineWidth: 1, priceLineVisible: false, lastValueVisible: true, title: 'EMA50' },
+        {
+          color: chartPalette.ema50Color,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          title: 'EMA50',
+        },
         0,
       );
       s.setData(computeEmaSeries(completedPoints, 50));
@@ -225,7 +247,13 @@ export function CandlestickChart({
     if (indicators.ema200) {
       const s = chart.addSeries(
         LineSeries,
-        { color: '#BC8CFF', lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: 'EMA200' },
+        {
+          color: chartPalette.ema200Color,
+          lineWidth: 2,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          title: 'EMA200',
+        },
         0,
       );
       s.setData(computeEmaSeries(completedPoints, 200));
@@ -236,17 +264,35 @@ export function CandlestickChart({
       const bb = computeBollingerSeries(completedPoints, 20, 2);
       const upper = chart.addSeries(
         LineSeries,
-        { color: 'rgba(125, 138, 153, 0.65)', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false },
+        {
+          color: chartPalette.bbOuterColor,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        },
         0,
       );
       const middle = chart.addSeries(
         LineSeries,
-        { color: 'rgba(125, 138, 153, 0.45)', lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false, lastValueVisible: false },
+        {
+          color: chartPalette.bbMidColor,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        },
         0,
       );
       const lower = chart.addSeries(
         LineSeries,
-        { color: 'rgba(125, 138, 153, 0.65)', lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false },
+        {
+          color: chartPalette.bbOuterColor,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          priceLineVisible: false,
+          lastValueVisible: false,
+        },
         0,
       );
       upper.setData(bb.upper);
@@ -261,7 +307,7 @@ export function CandlestickChart({
         const isSupport = zone.zone_type === 'support';
         candleSeries.createPriceLine({
           price: mid,
-          color: isSupport ? 'rgba(63, 185, 80, 0.7)' : 'rgba(248, 81, 73, 0.7)',
+          color: isSupport ? chartPalette.supportColor : chartPalette.resistanceColor,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
           axisLabelVisible: true,
@@ -278,7 +324,7 @@ export function CandlestickChart({
       const rsiSeries = chart.addSeries(
         LineSeries,
         {
-          color: '#A371F7',
+          color: chartPalette.rsiColor,
           lineWidth: 2,
           priceLineVisible: false,
           lastValueVisible: true,
@@ -289,7 +335,7 @@ export function CandlestickChart({
       rsiSeries.setData(computeRsiSeries(completedPoints, 14));
       rsiSeries.createPriceLine({
         price: 70,
-        color: 'rgba(248, 81, 73, 0.5)',
+        color: chartPalette.rsiOverboughtColor,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: false,
@@ -297,7 +343,7 @@ export function CandlestickChart({
       });
       rsiSeries.createPriceLine({
         price: 30,
-        color: 'rgba(63, 185, 80, 0.5)',
+        color: chartPalette.rsiOversoldColor,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: false,
@@ -308,7 +354,10 @@ export function CandlestickChart({
     // Optional Synced MACD(12,26,9) sub-pane
     if (indicators.macd) {
       const macdPane = nextPane;
-      const m = computeMacdSeries(completedPoints, 12, 26, 9);
+      const m = computeMacdSeries(completedPoints, 12, 26, 9, {
+        up: chartPalette.macdHistUpColor,
+        down: chartPalette.macdHistDownColor,
+      });
       const hist = chart.addSeries(
         HistogramSeries,
         { priceLineVisible: false, lastValueVisible: false },
@@ -316,12 +365,24 @@ export function CandlestickChart({
       );
       const macdLine = chart.addSeries(
         LineSeries,
-        { color: '#58A6FF', lineWidth: 1, priceLineVisible: false, lastValueVisible: true, title: 'MACD' },
+        {
+          color: chartPalette.macdLineColor,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: true,
+          title: 'MACD',
+        },
         macdPane,
       );
       const sigLine = chart.addSeries(
         LineSeries,
-        { color: '#D29922', lineWidth: 1, priceLineVisible: false, lastValueVisible: false, title: 'SIG' },
+        {
+          color: chartPalette.macdSignalColor,
+          lineWidth: 1,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          title: 'SIG',
+        },
         macdPane,
       );
       hist.setData(m.histogram);
@@ -366,7 +427,15 @@ export function CandlestickChart({
     let ro: ResizeObserver | null = null;
     const updateSize = () => {
       if (containerRef.current) {
-        chart.applyOptions({ width: Math.max(240, containerRef.current.clientWidth) });
+        const nextWidth = Math.max(240, containerRef.current.clientWidth);
+        if (height === undefined) {
+          chart.applyOptions({
+            width: nextWidth,
+            height: Math.max(320, containerRef.current.clientHeight),
+          });
+        } else {
+          chart.applyOptions({ width: nextWidth });
+        }
       }
     };
     if (typeof ResizeObserver !== 'undefined') {
@@ -384,7 +453,7 @@ export function CandlestickChart({
       lastBarRef.current = null;
       chart.remove();
     };
-  }, [completedPoints, indicators, srZones, priceDigits, height]);
+  }, [completedPoints, indicators, srZones, priceDigits, height, chartPalette]);
 
   // Fast-path live MT5 tick updates without recreating the chart
   useEffect(() => {
@@ -396,11 +465,11 @@ export function CandlestickChart({
     if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0) return;
 
     if (bidLineRef.current) {
-      bidLineRef.current.applyOptions({ price: bid });
+      bidLineRef.current.applyOptions({ price: bid, color: chartPalette.bidLineColor });
     } else {
       bidLineRef.current = series.createPriceLine({
         price: bid,
-        color: 'rgba(38, 166, 154, 0.85)',
+        color: chartPalette.bidLineColor,
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: true,
@@ -409,11 +478,11 @@ export function CandlestickChart({
     }
 
     if (askLineRef.current) {
-      askLineRef.current.applyOptions({ price: ask });
+      askLineRef.current.applyOptions({ price: ask, color: chartPalette.askLineColor });
     } else {
       askLineRef.current = series.createPriceLine({
         price: ask,
-        color: 'rgba(239, 83, 80, 0.75)',
+        color: chartPalette.askLineColor,
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
         axisLabelVisible: true,
@@ -461,45 +530,50 @@ export function CandlestickChart({
         close: next.close,
       });
     }
-  }, [liveTick, priceDigits, timeframe]);
+  }, [liveTick, priceDigits, timeframe, chartPalette]);
 
   return (
-    <div className="relative w-full overflow-hidden bg-[#0B0F14]" style={{ height }}>
+    <div
+      className={`relative w-full overflow-hidden bg-canvas ${
+        height === undefined ? 'h-full min-h-[340px] flex-1' : ''
+      }`}
+      style={height !== undefined ? { height } : undefined}
+    >
       {/* Top-left floating OHLCV + Indicator Legend HUD */}
-      <div className="pointer-events-none absolute top-2 left-2.5 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded bg-[#0B0F14]/80 px-2 py-1 font-mono-num text-[11px] backdrop-blur-xs">
-        <span className="font-semibold text-[#E6EDF3]">
+      <div className="pointer-events-none absolute top-2 left-2.5 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded bg-canvas/85 px-2 py-1 font-mono-num text-[11px] backdrop-blur-xs">
+        <span className="font-semibold text-fg-primary">
           {symbol} · {timeframe}
         </span>
         {hud && (
           <>
-            <span className="text-[#9AA7B4]">
-              O <span className="text-[#E6EDF3]">{hud.open}</span>
+            <span className="text-fg-secondary">
+              O <span className="text-fg-primary">{hud.open}</span>
             </span>
-            <span className="text-[#9AA7B4]">
-              H <span className="text-[#E6EDF3]">{hud.high}</span>
+            <span className="text-fg-secondary">
+              H <span className="text-fg-primary">{hud.high}</span>
             </span>
-            <span className="text-[#9AA7B4]">
-              L <span className="text-[#E6EDF3]">{hud.low}</span>
+            <span className="text-fg-secondary">
+              L <span className="text-fg-primary">{hud.low}</span>
             </span>
-            <span className="text-[#9AA7B4]">
+            <span className="text-fg-secondary">
               C{' '}
-              <span className={hud.isUp ? 'text-[#26A69A]' : 'text-[#EF5350]'}>{hud.close}</span>
+              <span className={hud.isUp ? 'text-market-bull' : 'text-market-bear'}>{hud.close}</span>
             </span>
-            <span className={hud.isUp ? 'text-[#26A69A]' : 'text-[#EF5350]'}>{hud.deltaPct}</span>
+            <span className={hud.isUp ? 'text-market-bull' : 'text-market-bear'}>{hud.deltaPct}</span>
             {indicators.volume && (
-              <span className="text-[#9AA7B4]">
-                Vol <span className="text-[#E6EDF3]">{hud.volume}</span>
+              <span className="text-fg-secondary">
+                Vol <span className="text-fg-primary">{hud.volume}</span>
               </span>
             )}
           </>
         )}
-        <div className="flex items-center gap-2 text-[10px]">
-          {indicators.ema20 && <span className="text-[#58A6FF]">● EMA20</span>}
-          {indicators.ema50 && <span className="text-[#D29922]">● EMA50</span>}
-          {indicators.ema200 && <span className="text-[#BC8CFF]">● EMA200</span>}
-          {indicators.bollinger && <span className="text-[#7D8A99]">● BB(20,2)</span>}
-          {indicators.rsi && <span className="text-[#A371F7]">● RSI(14)</span>}
-          {indicators.macd && <span className="text-[#58A6FF]">● MACD</span>}
+        <div className="flex items-center gap-2 text-[11px]">
+          {indicators.ema20 && <span className="text-accent-sky">● EMA20</span>}
+          {indicators.ema50 && <span className="text-gov-warning">● EMA50</span>}
+          {indicators.ema200 && <span className="text-chart-backtest">● EMA200</span>}
+          {indicators.bollinger && <span className="text-fg-muted">● BB(20,2)</span>}
+          {indicators.rsi && <span className="text-chart-backtest">● RSI(14)</span>}
+          {indicators.macd && <span className="text-accent-sky">● MACD</span>}
         </div>
       </div>
 
