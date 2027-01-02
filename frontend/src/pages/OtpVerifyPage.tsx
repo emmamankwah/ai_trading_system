@@ -109,11 +109,11 @@ export function OtpVerifyPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             to={purpose === 'signup' ? '/signup' : '/forgot-password'}
-            className="text-[#9AA7B4] hover:text-[#E6EDF3]"
+            className="text-fg-secondary hover:text-fg-primary"
           >
             ← Restart flow
           </Link>
-          <Link to="/login" className="font-semibold text-[#58A6FF] hover:underline">
+          <Link to="/login" className="font-semibold text-accent-sky hover:underline">
             Back to sign in
           </Link>
         </div>
@@ -129,13 +129,13 @@ export function OtpVerifyPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               to="/signup"
-              className="flex-1 rounded-md bg-[#58A6FF] px-4 py-2 text-center text-xs font-bold text-[#0B0F14] hover:bg-[#79B8FF]"
+              className="flex-1 rounded-md bg-accent-primary px-4 py-2 text-center text-xs font-bold text-on-primary hover:bg-accent-primary-hover"
             >
               Go to Sign Up
             </Link>
             <Link
               to="/forgot-password"
-              className="flex-1 rounded-md border border-[#2A3444] bg-[#0B0F14] px-4 py-2 text-center text-xs font-semibold text-[#E6EDF3] hover:border-[#58A6FF]/60"
+              className="flex-1 rounded-md border border-hairline bg-canvas px-4 py-2 text-center text-xs font-semibold text-fg-primary hover:border-accent-sky/60"
             >
               Reset Password
             </Link>
@@ -150,62 +150,62 @@ export function OtpVerifyPage() {
           className="space-y-5"
           noValidate
         >
-        {deliveryChannel === 'email' && routeState && (
-          <AuthAlert
-            tone="info"
-            title="Check your email inbox"
-            message={`A 6-digit verification code was sent to ${routeState.maskedEmail}.`}
-          />
-        )}
-        {devCode && <DevOtpBanner code={devCode} onFillCode={(next) => setCode(next)} />}
-        {infoMessage && <AuthAlert tone="success" message={infoMessage} />}
-        {error && <AuthAlert tone="error" message={error} />}
-
-        <div className="space-y-2">
-          <OtpInput
-            value={code}
-            onChange={setCode}
-            invalid={Boolean(error)}
-            disabled={submitting || attemptsLocked}
-          />
-          {attemptsLocked && (
-            <p role="alert" className="text-[11px] font-semibold text-[#F85149]">
-              Challenge locked after repeated failed attempts. Request a new OTP code below.
-            </p>
+          {deliveryChannel === 'email' && routeState && (
+            <AuthAlert
+              tone="info"
+              title="Check your email inbox"
+              message={`A 6-digit verification code was sent to ${routeState.maskedEmail}.`}
+            />
           )}
-          <div className="flex items-center justify-between text-[11px] text-[#9AA7B4]">
-            <span className="inline-flex items-center gap-1 font-mono-num">
-              <Clock className="h-3.5 w-3.5 text-[#58A6FF]" aria-hidden="true" />
-              {timer.isExpired ? 'Code expired' : `Expires in ${timer.formattedExpiry}`}
-            </span>
-            <span>6 digits · paste supported</span>
+          {devCode && <DevOtpBanner code={devCode} onFillCode={(next) => setCode(next)} />}
+          {infoMessage && <AuthAlert tone="success" message={infoMessage} />}
+          {error && <AuthAlert tone="error" message={error} />}
+
+          <div className="space-y-2">
+            <OtpInput
+              value={code}
+              onChange={setCode}
+              invalid={Boolean(error)}
+              disabled={submitting || attemptsLocked}
+            />
+            {attemptsLocked && (
+              <p role="alert" className="text-[11px] font-semibold text-gov-negative">
+                Challenge locked after repeated failed attempts. Request a new OTP code below.
+              </p>
+            )}
+            <div className="flex items-center justify-between text-[11px] text-fg-secondary">
+              <span className="inline-flex items-center gap-1 font-mono-num">
+                <Clock className="h-3.5 w-3.5 text-accent-sky" aria-hidden="true" />
+                {timer.isExpired ? 'Code expired' : `Expires in ${timer.formattedExpiry}`}
+              </span>
+              <span>6 digits · paste supported</span>
+            </div>
           </div>
-        </div>
 
-        <button
-          type="submit"
-          disabled={submitting || timer.isExpired || attemptsLocked || code.length < 6}
-          aria-busy={submitting}
-          className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
-        >
-          {submitting ? 'Verifying...' : 'Verify Code'}
-        </button>
-
-        <div className="flex items-center justify-between border-t border-[#2A3444] pt-4 text-xs">
-          <span className="text-[#7D8A99]">Did not receive a code?</span>
           <button
-            type="button"
-            disabled={!timer.canResend || resending}
-            onClick={() => void handleResend()}
-            className="font-semibold text-[#58A6FF] hover:underline disabled:text-[#7D8A99] disabled:no-underline"
+            type="submit"
+            disabled={submitting || timer.isExpired || attemptsLocked || code.length < 6}
+            aria-busy={submitting}
+            className="w-full rounded-md bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-accent-primary-hover disabled:opacity-50"
           >
-            {resending
-              ? 'Resending...'
-              : timer.canResend
-                ? 'Resend OTP'
-                : `Resend in ${timer.cooldownIn}s`}
+            {submitting ? 'Verifying...' : 'Verify Code'}
           </button>
-        </div>
+
+          <div className="flex items-center justify-between border-t border-hairline pt-4 text-xs">
+            <span className="text-fg-muted">Did not receive a code?</span>
+            <button
+              type="button"
+              disabled={!timer.canResend || resending}
+              onClick={() => void handleResend()}
+              className="font-semibold text-accent-sky hover:underline disabled:text-fg-muted disabled:no-underline"
+            >
+              {resending
+                ? 'Resending...'
+                : timer.canResend
+                  ? 'Resend OTP'
+                  : `Resend in ${timer.cooldownIn}s`}
+            </button>
+          </div>
         </form>
       )}
     </AuthShell>
