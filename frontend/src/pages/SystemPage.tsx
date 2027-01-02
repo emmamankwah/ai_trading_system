@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import * as Tabs from '@radix-ui/react-tabs';
 import { Check, Lock, X } from 'lucide-react';
 import { AlertsFeedPanel } from '@/components/system/AlertsFeedPanel';
