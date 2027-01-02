@@ -1,4 +1,10 @@
 import { create } from 'zustand';
+import {
+  applyThemeToDocument,
+  loadStoredTheme,
+  saveStoredTheme,
+  type ThemeId,
+} from '@/lib/themes';
 import type { CanonicalSymbol, DecimalString, PriceTick } from '@/types/domain';
 
 export type WsChannelStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
@@ -37,6 +43,8 @@ interface AppStoreState {
   setServerOffsetMs: (offsetMs: number) => void;
 
   // uiSlice (non-sensitive only, persisted to sessionStorage)
+  theme: ThemeId;
+  setTheme: (theme: ThemeId) => void;
   navCollapsed: boolean;
   compactDensity: boolean;
   shortcutsEnabled: boolean;
@@ -91,6 +99,11 @@ const initialPrefs = typeof window !== 'undefined'
   ? loadUiPrefs()
   : { navCollapsed: false, compactDensity: false, shortcutsEnabled: true };
 
+const initialTheme = loadStoredTheme();
+if (typeof document !== 'undefined') {
+  applyThemeToDocument(initialTheme);
+}
+
 export const useAppStore = create<AppStoreState>((set) => ({
   channels: {
     market: { status: 'closed', lastSeq: null, lastMessageAtMs: null, disconnectedSinceMs: null },
@@ -130,6 +143,12 @@ export const useAppStore = create<AppStoreState>((set) => ({
       offsetWarning: Math.abs(offsetMs) > 2000,
     }),
 
+  theme: initialTheme,
+  setTheme: (theme) => {
+    saveStoredTheme(theme);
+    applyThemeToDocument(theme);
+    set({ theme });
+  },
   navCollapsed: initialPrefs.navCollapsed,
   compactDensity: initialPrefs.compactDensity,
   shortcutsEnabled: initialPrefs.shortcutsEnabled,
