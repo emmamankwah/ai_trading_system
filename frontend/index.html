@@ -1,11 +1,29 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="obsidian" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI Forex — Demo Trading Dashboard</title>
+    <script>
+      (function () {
+        try {
+          var key = 'aifx_theme_v1';
+          var schemes = { obsidian: 'dark', daylight: 'light', terminal: 'dark', emerald: 'dark' };
+          var stored = window.localStorage.getItem(key);
+          var id = stored && schemes[stored] ? stored : 'obsidian';
+          var root = document.documentElement;
+          root.dataset.theme = id;
+          root.style.colorScheme = schemes[id];
+          if (schemes[id] === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-[#0B0F14] text-[#E6EDF3] antialiased selection:bg-[#58A6FF]/30">
+  <body class="bg-canvas text-fg-primary antialiased selection:bg-accent-sky/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
