@@ -105,10 +105,10 @@ export function ForgotPasswordPage() {
       stepIndicator={<AuthStepIndicator steps={RECOVERY_STEPS} currentStep={isResetStep ? 2 : 0} />}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link to="/login" className="font-semibold text-[#58A6FF] hover:underline">
+          <Link to="/login" className="font-semibold text-accent-sky hover:underline">
             ← Back to sign in
           </Link>
-          <Link to="/signup" className="text-[#9AA7B4] hover:text-[#E6EDF3]">
+          <Link to="/signup" className="text-fg-secondary hover:text-fg-primary">
             Create account
           </Link>
         </div>
@@ -124,7 +124,7 @@ export function ForgotPasswordPage() {
           <button
             type="button"
             onClick={() => navigate('/login', { state: { passwordResetSuccess: true } })}
-            className="w-full rounded-md bg-[#3FB950] px-4 py-2.5 text-sm font-bold text-[#0B0F14] transition-colors hover:bg-[#56D364]"
+            className="w-full rounded-md bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-accent-primary-hover"
           >
             Continue to Sign In
           </button>
@@ -146,6 +146,7 @@ export function ForgotPasswordPage() {
               autoComplete="new-password"
               placeholder="Create a strong new password"
               invalid={Boolean(fieldErrors.new_password)}
+              describedBy={fieldErrors.new_password ? 'reset-new-password-error' : undefined}
               required
             />
           </FormField>
@@ -165,6 +166,7 @@ export function ForgotPasswordPage() {
               autoComplete="new-password"
               placeholder="Re-enter your new password"
               invalid={Boolean(fieldErrors.confirmPassword)}
+              describedBy={fieldErrors.confirmPassword ? 'reset-confirm-password-error' : undefined}
               required
             />
           </FormField>
@@ -173,46 +175,49 @@ export function ForgotPasswordPage() {
             type="submit"
             disabled={submitting}
             aria-busy={submitting}
-            className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
+            className="w-full rounded-md bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-accent-primary-hover disabled:opacity-50"
           >
             {submitting ? 'Updating password...' : 'Update Password & Revoke Sessions'}
           </button>
         </form>
       ) : (
         <form onSubmit={(e) => void handleRequestCode(e)} className="space-y-4" noValidate>
-        {error && <AuthAlert tone="error" message={error} />}
+          {error && <AuthAlert tone="error" message={error} />}
 
-        <FormField
-          id="recovery-identifier"
-          label="Username or Registered Email"
-          error={fieldErrors.identifier}
-          hint="For privacy, the response is identical whether or not the account exists."
-          required
-        >
-          <input
+          <FormField
             id="recovery-identifier"
-            type="text"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
-            autoComplete="username"
-            placeholder="operator or name@example.com"
-            aria-invalid={Boolean(fieldErrors.identifier) || undefined}
-            className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] placeholder:text-[#7D8A99]/70 focus:border-[#58A6FF]"
-          />
-        </FormField>
+            label="Username or Registered Email"
+            error={fieldErrors.identifier}
+            hint="For privacy, the response is identical whether or not the account exists."
+            required
+          >
+            <input
+              id="recovery-identifier"
+              type="text"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              autoComplete="username"
+              placeholder="operator or name@example.com"
+              aria-invalid={Boolean(fieldErrors.identifier) || undefined}
+              aria-describedby={
+                fieldErrors.identifier ? 'recovery-identifier-error' : 'recovery-identifier-hint'
+              }
+              className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-fg-primary placeholder:text-fg-muted focus:border-accent-sky"
+            />
+          </FormField>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          aria-busy={submitting}
-          className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
-        >
-          {submitting ? 'Sending code...' : 'Send 6-Digit Recovery Code'}
-        </button>
-        <p className="rounded-md border border-[#2A3444] bg-[#0B0F14]/70 px-3 py-2 text-[11px] text-[#7D8A99]">
-          Recovery tokens are single-use and expire after 15 minutes. Completing a reset immediately
-          signs out every active session.
-        </p>
+          <button
+            type="submit"
+            disabled={submitting}
+            aria-busy={submitting}
+            className="w-full rounded-md bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-accent-primary-hover disabled:opacity-50"
+          >
+            {submitting ? 'Sending code...' : 'Send 6-Digit Recovery Code'}
+          </button>
+          <p className="rounded-md border border-hairline bg-canvas/70 px-3 py-2 text-[11px] text-fg-muted">
+            Recovery tokens are single-use and expire after 15 minutes. Completing a reset immediately
+            signs out every active session.
+          </p>
         </form>
       )}
     </AuthShell>
