@@ -3,13 +3,36 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from app.core.crypto import compute_audit_hash
 from app.domain.api_models import AuditEventResponse
 
 GENESIS_HASH = "0" * 64
+
+
+class AuditLogProtocol(Protocol):
+    """Contract shared by InMemoryAuditLog and PersistentAuditLog."""
+
+    def append(
+        self,
+        *,
+        actor_zone: str,
+        actor_id: str,
+        event_type: str,
+        entity_type: str,
+        entity_id: str,
+        payload: dict[str, Any],
+        correlation_id: str | None = None,
+        occurred_at_utc: datetime | None = None,
+    ) -> AuditEventResponse: ...
+
+    def list_events(
+        self, *, correlation_id: str | None = None, limit: int = 50
+    ) -> list[AuditEventResponse]: ...
+
+    def verify_chain(self) -> tuple[bool, int | None]: ...
 
 
 class InMemoryAuditLog:
