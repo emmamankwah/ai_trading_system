@@ -101,10 +101,10 @@ export function OtpInput({
           onChange={(e) => handleChange(index, e.target.value)}
           onKeyDown={(e) => handleKeyDown(index, e)}
           onPaste={handlePaste}
-          className={`font-mono-num h-12 w-full max-w-[3.25rem] rounded-md border bg-[#0B0F14] text-center text-lg font-bold text-[#E6EDF3] transition-colors disabled:opacity-50 ${
+          className={`font-mono-num h-12 w-full max-w-[3.25rem] rounded-md border bg-canvas text-center text-lg font-bold text-fg-primary transition-colors disabled:opacity-50 ${
             invalid
-              ? 'border-[#F85149] focus:border-[#F85149]'
-              : 'border-[#2A3444] hover:border-[#3B495F] focus:border-[#58A6FF]'
+              ? 'border-gov-negative focus:border-gov-negative'
+              : 'border-hairline hover:border-border-strong focus:border-accent-sky'
           }`}
         />
       ))}
