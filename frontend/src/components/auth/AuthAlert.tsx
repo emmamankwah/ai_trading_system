@@ -9,10 +9,10 @@ interface AuthAlertProps {
 }
 
 const TONE_STYLES: Record<AuthAlertTone, string> = {
-  error: 'border-[#F85149]/50 bg-[#F85149]/10 text-[#F85149]',
-  success: 'border-[#3FB950]/50 bg-[#3FB950]/10 text-[#3FB950]',
-  info: 'border-[#58A6FF]/50 bg-[#58A6FF]/10 text-[#58A6FF]',
-  warning: 'border-[#D29922]/50 bg-[#D29922]/10 text-[#D29922]',
+  error: 'border-gov-negative/50 bg-gov-negative/12 text-gov-negative',
+  success: 'border-gov-positive/50 bg-gov-positive/12 text-gov-positive',
+  info: 'border-accent-sky/50 bg-accent-sky/12 text-accent-sky',
+  warning: 'border-gov-warning/55 bg-gov-warning/12 text-gov-warning',
 };
 
 const TONE_ICON = {
@@ -34,7 +34,7 @@ export function AuthAlert({ tone, title, message }: AuthAlertProps) {
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="space-y-0.5">
-        {title && <p className="font-semibold text-[#E6EDF3]">{title}</p>}
+        {title && <p className="font-semibold text-fg-primary">{title}</p>}
         <p>{message}</p>
       </div>
     </div>
