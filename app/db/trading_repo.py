@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Protocol
-from uuid import UUID
+from datetime import UTC, datetime
+from typing import Any, Protocol
+from uuid import UUID, uuid4
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import (
@@ -13,9 +15,11 @@ from app.db.models import (
     PortfolioSnapshotORM,
     PositionORM,
     RiskDecisionORM,
+    RiskPolicyORM,
     StrategyEvaluationORM,
     StrategyProposalORM,
 )
+from app.db.writer import AsyncDbWriter
 from app.domain.execution import OrderDTO, OrderFill
 from app.domain.portfolio import PortfolioSnapshotDTO, PositionDTO, RiskDecisionDTO
 from app.domain.strategy import StrategyEvaluation, TradeProposal
@@ -27,9 +31,17 @@ class TradingRepository(Protocol):
     def record_proposal(self, proposal: TradeProposal) -> None: ...
     def record_evaluation(self, evaluation: StrategyEvaluation) -> None: ...
     def record_risk_decision(self, decision: RiskDecisionDTO) -> None: ...
-    def record_order(self, order: OrderDTO) -> None: ...
+    def record_order(
+        self,
+        order: OrderDTO,
+        *,
+        risk_decision_id: UUID | None = None,
+        broker_account_id: str = "PAPER_SIM",
+    ) -> None: ...
     def record_fill(self, fill: OrderFill) -> None: ...
-    def record_position(self, position: PositionDTO) -> None: ...
+    def record_position(
+        self, position: PositionDTO, *, opening_order_id: UUID | None = None
+    ) -> None: ...
     def record_portfolio_snapshot(self, snapshot: PortfolioSnapshotDTO) -> None: ...
 
 
@@ -54,13 +66,23 @@ class InMemoryTradingRepository:
     def record_risk_decision(self, decision: RiskDecisionDTO) -> None:
         self.decisions[decision.decision_id] = decision
 
-    def record_order(self, order: OrderDTO) -> None:
+    def record_order(
+        self,
+        order: OrderDTO,
+        *,
+        risk_decision_id: UUID | None = None,
+        broker_account_id: str = "PAPER_SIM",
+    ) -> None:
+        del risk_decision_id, broker_account_id
         self.orders[order.order_id] = order
 
     def record_fill(self, fill: OrderFill) -> None:
         self.fills.append(fill)
 
-    def record_position(self, position: PositionDTO) -> None:
+    def record_position(
+        self, position: PositionDTO, *, opening_order_id: UUID | None = None
+    ) -> None:
+        del opening_order_id
         self.positions[position.position_id] = position
 
     def record_portfolio_snapshot(self, snapshot: PortfolioSnapshotDTO) -> None:
@@ -158,7 +180,7 @@ class PostgresTradingRepository:
         return PositionORM(
             position_id=str(pos.position_id),
             execution_mode=pos.execution_mode.value,
-            broker_position_ticket=str(pos.position_id),
+            broker_position_ticket=pos.broker_position_ticket or str(pos.position_id),
             opening_order_id=str(opening_order_id),
             symbol=pos.symbol,
             side=pos.side.value,
@@ -208,3 +230,213 @@ class PostgresTradingRepository:
         async with self._session_maker() as session:
             session.add(self.to_risk_decision_orm(decision))
             await session.commit()
+
+    async def ensure_risk_policy(
+        self,
+        *,
+        policy_version_id: str,
+        limits_json: dict[str, Any],
+        approved_by_human: str,
+        is_active: bool = True,
+    ) -> None:
+        async with self._session_maker() as session:
+            existing = await session.get(RiskPolicyORM, policy_version_id)
+            if existing is None:
+                session.add(
+                    RiskPolicyORM(
+                        policy_version_id=policy_version_id,
+                        is_active=is_active,
+                        limits_json=limits_json,
+                        approved_by_human=approved_by_human,
+                        effective_from_utc=datetime.now(UTC),
+                    )
+                )
+                await session.commit()
+
+    async def save_order(
+        self,
+        order: OrderDTO,
+        *,
+        risk_decision_id: UUID,
+        broker_account_id: str = "PAPER_SIM",
+    ) -> None:
+        async with self._session_maker() as session:
+            existing = await session.get(OrderORM, str(order.order_id))
+            if existing is None:
+                session.add(
+                    self.to_order_orm(
+                        order,
+                        risk_decision_id=risk_decision_id,
+                        broker_account_id=broker_account_id,
+                    )
+                )
+            else:
+                existing.status = order.status.value
+                existing.broker_retcode = order.broker_retcode
+                existing.updated_at_utc = order.updated_at_utc
+            await session.commit()
+
+    async def save_fill(self, fill: OrderFill) -> None:
+        async with self._session_maker() as session:
+            existing = await session.get(OrderFillORM, str(fill.fill_id))
+            if existing is None:
+                session.add(self.to_fill_orm(fill))
+                await session.commit()
+
+    async def save_position(self, pos: PositionDTO, *, opening_order_id: UUID) -> None:
+        async with self._session_maker() as session:
+            existing = await session.get(PositionORM, str(pos.position_id))
+            if existing is None:
+                session.add(self.to_position_orm(pos, opening_order_id=opening_order_id))
+            else:
+                existing.remaining_lot = pos.remaining_lot
+                existing.current_sl = pos.current_sl
+                existing.current_tp = pos.current_tp
+                existing.unrealized_pnl = pos.unrealized_pnl
+                existing.realized_pnl = pos.realized_pnl
+                existing.status = pos.status
+                existing.close_reason = pos.close_reason
+            await session.commit()
+
+    async def save_portfolio_snapshot(
+        self, snapshot: PortfolioSnapshotDTO, *, snapshot_id: UUID | None = None
+    ) -> None:
+        async with self._session_maker() as session:
+            session.add(
+                self.to_portfolio_snapshot_orm(
+                    snapshot, snapshot_id=snapshot_id or uuid4()
+                )
+            )
+            await session.commit()
+
+
+class PersistentTradingRepository:
+    """Synchronous FIFO-queued PostgreSQL implementation of `TradingRepository`."""
+
+    def __init__(self, database_url: str) -> None:
+        self._writer = AsyncDbWriter(database_url)
+
+    def ensure_risk_policy(
+        self,
+        *,
+        policy_version_id: str,
+        limits_json: dict[str, Any],
+        approved_by_human: str,
+        is_active: bool = True,
+    ) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            await PostgresTradingRepository(sm).ensure_risk_policy(
+                policy_version_id=policy_version_id,
+                limits_json=limits_json,
+                approved_by_human=approved_by_human,
+                is_active=is_active,
+            )
+
+        self._writer.enqueue(_op)
+
+    def record_proposal(self, proposal: TradeProposal) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            async with sm() as session:
+                if await session.get(StrategyProposalORM, str(proposal.proposal_id)) is None:
+                    session.add(PostgresTradingRepository.to_proposal_orm(proposal))
+                    await session.commit()
+
+        self._writer.enqueue(_op)
+
+    def record_evaluation(self, evaluation: StrategyEvaluation) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            async with sm() as session:
+                if await session.get(StrategyEvaluationORM, str(evaluation.evaluation_id)) is None:
+                    session.add(PostgresTradingRepository.to_evaluation_orm(evaluation))
+                    await session.commit()
+
+        self._writer.enqueue(_op)
+
+    def record_risk_decision(self, decision: RiskDecisionDTO) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            async with sm() as session:
+                if await session.get(RiskPolicyORM, decision.policy_version_id) is None:
+                    session.add(
+                        RiskPolicyORM(
+                            policy_version_id=decision.policy_version_id,
+                            is_active=True,
+                            limits_json={},
+                            approved_by_human="RUNTIME_AUTO_REGISTERED",
+                            effective_from_utc=datetime.now(UTC),
+                        )
+                    )
+                if await session.get(RiskDecisionORM, str(decision.decision_id)) is None:
+                    session.add(PostgresTradingRepository.to_risk_decision_orm(decision))
+                await session.commit()
+
+        self._writer.enqueue(_op)
+
+    def record_order(
+        self,
+        order: OrderDTO,
+        *,
+        risk_decision_id: UUID | None = None,
+        broker_account_id: str = "PAPER_SIM",
+    ) -> None:
+        if risk_decision_id is None:
+            return
+
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            await PostgresTradingRepository(sm).save_order(
+                order,
+                risk_decision_id=risk_decision_id,
+                broker_account_id=broker_account_id,
+            )
+
+        self._writer.enqueue(_op)
+
+    def record_fill(self, fill: OrderFill) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            async with sm() as session:
+                order_exists = await session.scalar(
+                    select(OrderORM.order_id).where(OrderORM.order_id == str(fill.order_id))
+                )
+            if order_exists is None:
+                return
+            await PostgresTradingRepository(sm).save_fill(fill)
+
+        self._writer.enqueue(_op)
+
+    def record_position(
+        self, position: PositionDTO, *, opening_order_id: UUID | None = None
+    ) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            async with sm() as session:
+                existing = await session.get(PositionORM, str(position.position_id))
+                if existing is not None:
+                    existing.remaining_lot = position.remaining_lot
+                    existing.current_sl = position.current_sl
+                    existing.current_tp = position.current_tp
+                    existing.unrealized_pnl = position.unrealized_pnl
+                    existing.realized_pnl = position.realized_pnl
+                    existing.status = position.status
+                    existing.close_reason = position.close_reason
+                    await session.commit()
+                    return
+                if opening_order_id is None:
+                    return
+                session.add(
+                    PostgresTradingRepository.to_position_orm(
+                        position, opening_order_id=opening_order_id
+                    )
+                )
+                await session.commit()
+
+        self._writer.enqueue(_op)
+
+    def record_portfolio_snapshot(self, snapshot: PortfolioSnapshotDTO) -> None:
+        async def _op(sm: async_sessionmaker[AsyncSession]) -> None:
+            await PostgresTradingRepository(sm).save_portfolio_snapshot(snapshot)
+
+        self._writer.enqueue(_op)
+
+    def flush(self, *, timeout: float = 10.0) -> None:
+        self._writer.flush(timeout=timeout)
+
+    def close(self, *, timeout: float = 10.0) -> None:
+        self._writer.close(timeout=timeout)
