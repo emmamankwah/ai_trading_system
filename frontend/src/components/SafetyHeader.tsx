@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, HelpCircle, Lock, LogOut, Pause, ShieldAlert, Square } from 'lucide-react';
 import { HealthBadge } from '@/components/StatusBadge';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { useLogoutMutation } from '@/hooks/useAuthMutations';
 import { useAlerts, useMarketSession } from '@/hooks/useDashboardData';
 import { useAppStore } from '@/stores/appStore';
