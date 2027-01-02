@@ -1,0 +1,82 @@
+# AI Forex Trading System — Local Commands (Windows PowerShell)
+
+## 1. Start Everything With Live MT5 Demo Market Data (Recommended)
+# Prerequisite: Open MetaTrader 5 and log into your Demo account.
+# One-time setup:
+#   .venv\Scripts\python -m pip install -r requirements-mt5.txt
+#   Copy-Item .env.mt5.example .env.mt5   # set MT5_ALLOWED_ACCOUNT_LOGINS=[YOUR_DEMO_LOGIN]
+
+# Terminal 1 — MT5 Demo Gateway (127.0.0.1:8787, read-only market data)
+.venv\Scripts\python -m scripts.run_mt5_gateway
+
+# Terminal 2 — FastAPI (8000) + React Dashboard (5173) with live MT5 feed (paper_sim execution)
+# (Automatically stops any stale processes on ports 8000 and 5173)
+.\scripts\start_local_dashboard.ps1 -EnableMt5Feed
+
+# OR Terminal 2 — Full live MT5 Demo connection (data + demo_mt5 execution via MT5 Gateway):
+.\scripts\start_local_dashboard.ps1 -EnableMt5DemoExecution
+
+# Dashboard Login : username = operator | password = the temp password typed in Terminal 2
+# React Markets   : http://127.0.0.1:5173/markets
+# React Overview  : http://127.0.0.1:5173/overview
+# FastAPI Docs    : http://127.0.0.1:8000/docs
+
+# Start dashboard WITHOUT MT5 feed (empty prices/candles):
+# .\scripts\start_local_dashboard.ps1
+
+## 2. Start Services Manually
+
+# PostgreSQL 16 (optional Docker container)
+docker compose -f infra/docker-compose.yml up -d
+.venv\Scripts\python -m alembic upgrade head
+
+# FastAPI Backend (127.0.0.1:8000)
+.venv\Scripts\python -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
+
+# React Dashboard (127.0.0.1:5173)
+cd frontend
+npm run dev
+
+## 3. Out-of-Band Emergency Kill Switch CLI
+.venv\Scripts\python scripts/kill_switch.py --status
+.venv\Scripts\python scripts/kill_switch.py --trip
+
+## 4. Analysis Smoke Demo
+.venv\Scripts\python -m examples.demo
+
+## 5. Run All Quality & Test Gates
+
+# Backend
+.venv\Scripts\python -m ruff check app services tests examples scripts alembic
+.venv\Scripts\python -m mypy app services
+.venv\Scripts\python -m bandit -r app services -ll
+.venv\Scripts\python -m lint-imports
+.venv\Scripts\python -m pytest --cov=app --cov-branch --cov-fail-under=85 -v
+
+# Frontend
+cd frontend
+npm run typecheck
+npm run lint
+npm test
+npm run build
+
+## 6. Live MetaTrader 5 Demo Execution ($50-Risk DEMO ONLY)
+
+# One-time: provision Ed25519 signing/verify keys + loopback IPC auth token
+# (Writes public key + token to .env.mt5 and private key + token to gitignored .env.risk.local)
+.\.venv\Scripts\python.exe -m scripts.provision_mt5_ipc_keys
+
+# Retrain real-broker v2.0.0 ML models on live MT5 M15 candles (gateway must be running)
+.\.venv\Scripts\python.exe -m scripts.train_mt5_demo_model --symbols EURUSD,GBPUSD,USDJPY --timeframe M15 --bars 1000 --version v2.0.0 --output-dir data/models
+
+# Read-only live preflight (checks DemoGuard, live Bid/Ask, trend, AI signal, and $50 sizing)
+.\.venv\Scripts\python.exe -m scripts.run_mt5_demo_trade_50 --preflight-only --symbol EURUSD --timeframe M15 --risk-usd 50.00
+
+# Execute approved $50-risk DEMO_MT5 trade automatically when live ticks resume
+.\.venv\Scripts\python.exe -m scripts.run_mt5_demo_trade_50 --wait-for-open --approve --symbol EURUSD --timeframe M15 --risk-usd 50.00
+
+# Optional: auto-close after 60s to record immediate round-trip realized P&L from broker deals
+.\.venv\Scripts\python.exe -m scripts.run_mt5_demo_trade_50 --wait-for-open --approve --symbol EURUSD --timeframe M15 --risk-usd 50.00 --close-after-seconds 60
+
+# Offline synthetic paper-sim $50 trade (no MT5 gateway required)
+.\.venv\Scripts\python.exe -m scripts.run_demo_trade_50 --output-json data/reports/first_trade_telemetry.json --model-dir data/models
