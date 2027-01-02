@@ -2,10 +2,10 @@ import { Lock, Pause, ShieldAlert, Square } from 'lucide-react';
 import { KILL_SWITCH_STATES } from '@/data/landingContent';
 
 const TONE_BADGE = {
-  positive: 'border-[#3FB950]/40 bg-[#3FB950]/10 text-[#3FB950]',
-  warning: 'border-[#D29922]/40 bg-[#D29922]/10 text-[#D29922]',
-  negative: 'border-[#F85149]/40 bg-[#F85149]/10 text-[#F85149]',
-  muted: 'border-[#7D8A99]/40 bg-[#1A2230] text-[#9AA7B4]',
+  positive: 'border-gov-positive/45 bg-gov-positive/12 text-gov-positive',
+  warning: 'border-gov-warning/55 bg-gov-warning/12 text-gov-warning',
+  negative: 'border-gov-negative/55 bg-gov-negative/12 text-gov-negative',
+  muted: 'border-fg-muted/45 bg-surface-2 text-fg-secondary',
 };
 
 const STATE_ICON = {
@@ -17,17 +17,17 @@ const STATE_ICON = {
 
 export function KillSwitchShowcaseSection() {
   return (
-    <section className="border-b border-[#2A3444] py-16 sm:py-20">
+    <section className="border-b border-hairline py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#F85149]">
+          <p className="text-xs font-bold uppercase tracking-wider text-gov-negative">
             Emergency Control
           </p>
-          <h2 className="text-2xl font-bold tracking-tight text-[#E6EDF3] sm:text-3xl">
+          <h2 className="text-2xl font-bold tracking-tight text-fg-primary sm:text-3xl">
             Four-state fail-closed Kill Switch
           </h2>
-          <p className="text-sm leading-relaxed text-[#9AA7B4]">
-            The system boots into <span className="font-mono-num text-[#E6EDF3]">LOCKED_OUT</span>{' '}
+          <p className="text-sm leading-relaxed text-fg-secondary">
+            The system boots into <span className="font-mono-num text-fg-primary">LOCKED_OUT</span>{' '}
             until an operator clears pre-flight checks, enters the confirmation phrase, and completes
             single-use step-up password re-authentication.
           </p>
@@ -39,7 +39,7 @@ export function KillSwitchShowcaseSection() {
             return (
               <article
                 key={item.state}
-                className="flex flex-col justify-between rounded-lg border border-[#2A3444] bg-[#121821] p-5"
+                className="flex flex-col justify-between rounded-lg border border-hairline bg-surface-1 p-5"
               >
                 <div className="space-y-3">
                   <span
@@ -48,10 +48,10 @@ export function KillSwitchShowcaseSection() {
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     {item.state}
                   </span>
-                  <h3 className="text-sm font-bold text-[#E6EDF3]">{item.label}</h3>
-                  <p className="text-xs leading-relaxed text-[#9AA7B4]">{item.summary}</p>
+                  <h3 className="text-sm font-bold text-fg-primary">{item.label}</h3>
+                  <p className="text-xs leading-relaxed text-fg-secondary">{item.summary}</p>
                 </div>
-                <p className="mt-4 border-t border-[#2A3444] pt-3 text-[11px] text-[#7D8A99]">
+                <p className="mt-4 border-t border-hairline pt-3 text-[11px] text-fg-muted">
                   Step-up reauth required: {item.requiresStepUp ? 'Yes' : 'Operator CSRF'}
                 </p>
               </article>
