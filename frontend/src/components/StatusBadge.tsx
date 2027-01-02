@@ -18,16 +18,17 @@ import type { HealthLevel, KillSwitchState, OrderStatus } from '@/types/domain';
 
 export function HealthBadge({ level, label }: { level: HealthLevel; label: string }) {
   const map: Record<HealthLevel, { color: string; icon: React.ReactNode }> = {
-    HEALTHY: { color: 'text-[#3FB950]', icon: <Circle className="h-2.5 w-2.5 fill-current" /> },
-    DEGRADED: { color: 'text-[#D29922]', icon: <AlertTriangle className="h-3 w-3" /> },
-    DOWN: { color: 'text-[#F85149]', icon: <X className="h-3 w-3" /> },
-    UNKNOWN: { color: 'text-[#7D8A99]', icon: <HelpCircle className="h-3 w-3" /> },
+    HEALTHY: { color: 'text-gov-positive', icon: <Circle className="h-2.5 w-2.5 fill-current" /> },
+    DEGRADED: { color: 'text-gov-warning', icon: <AlertTriangle className="h-3 w-3" /> },
+    DOWN: { color: 'text-gov-negative', icon: <X className="h-3 w-3" /> },
+    UNKNOWN: { color: 'text-fg-muted', icon: <HelpCircle className="h-3 w-3" /> },
   };
   const cfg = map[level];
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium ${cfg.color}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap ${cfg.color}`}>
       <span aria-hidden="true">{cfg.icon}</span>
       <span>{label}</span>
+      {label !== level && <span className="sr-only"> ({level})</span>}
     </span>
   );
 }
@@ -36,27 +37,27 @@ export function KillSwitchBadge({ state }: { state: KillSwitchState | 'UNKNOWN' 
   const map: Record<KillSwitchState | 'UNKNOWN', { label: string; cls: string; icon: React.ReactNode }> = {
     ARMED: {
       label: 'ARMED',
-      cls: 'border-[#3FB950]/40 bg-[#3FB950]/10 text-[#3FB950]',
+      cls: 'border-gov-positive/45 bg-gov-positive/12 text-gov-positive',
       icon: <CheckCircle2 className="h-3.5 w-3.5" />,
     },
     HALT_NEW_ENTRIES: {
       label: 'HALT_NEW_ENTRIES',
-      cls: 'border-[#D29922]/50 bg-[#D29922]/15 text-[#D29922]',
+      cls: 'border-gov-warning/55 bg-gov-warning/14 text-gov-warning',
       icon: <Pause className="h-3.5 w-3.5" />,
     },
     EMERGENCY_FLATTEN: {
       label: 'EMERGENCY_FLATTEN',
-      cls: 'border-[#F85149]/60 bg-[#B62324]/25 text-[#F85149]',
+      cls: 'border-gov-negative/65 bg-kill-bg/25 text-kill-armed-fg',
       icon: <Square className="h-3.5 w-3.5 fill-current" />,
     },
     LOCKED_OUT: {
       label: 'LOCKED_OUT',
-      cls: 'border-[#F85149]/60 bg-[#B62324]/25 text-[#F85149]',
+      cls: 'border-gov-negative/65 bg-kill-bg/25 text-kill-armed-fg',
       icon: <Lock className="h-3.5 w-3.5" />,
     },
     UNKNOWN: {
       label: 'UNKNOWN',
-      cls: 'border-[#7D8A99]/50 bg-[#7D8A99]/15 text-[#9AA7B4]',
+      cls: 'border-fg-muted/45 bg-fg-muted/12 text-fg-secondary',
       icon: <HelpCircle className="h-3.5 w-3.5" />,
     },
   };
@@ -75,52 +76,52 @@ export function OrderStatusBadge({ status }: { status: OrderStatus | string }) {
   const map: Record<OrderStatus, { label: string; cls: string; icon: React.ReactNode }> = {
     RISK_APPROVED: {
       label: 'Risk approved',
-      cls: 'text-[#58A6FF] bg-[#58A6FF]/10 border-[#58A6FF]/30',
+      cls: 'text-accent-sky bg-accent-sky/12 border-accent-sky/35',
       icon: <Check className="h-3 w-3" />,
     },
     SUBMITTING: {
       label: 'Submitting',
-      cls: 'text-[#58A6FF] bg-[#58A6FF]/10 border-[#58A6FF]/30',
+      cls: 'text-accent-sky bg-accent-sky/12 border-accent-sky/35',
       icon: <RefreshCw className="h-3 w-3 animate-spin" />,
     },
     ACCEPTED_PENDING: {
       label: 'Accepted (pending)',
-      cls: 'text-[#58A6FF] bg-[#58A6FF]/10 border-[#58A6FF]/30',
+      cls: 'text-accent-sky bg-accent-sky/12 border-accent-sky/35',
       icon: <Clock className="h-3 w-3" />,
     },
     PARTIALLY_FILLED: {
       label: 'Partially filled',
-      cls: 'text-[#D29922] bg-[#D29922]/10 border-[#D29922]/30',
+      cls: 'text-gov-warning bg-gov-warning/12 border-gov-warning/35',
       icon: <AlertTriangle className="h-3 w-3" />,
     },
     FILLED: {
       label: 'Filled',
-      cls: 'text-[#3FB950] bg-[#3FB950]/10 border-[#3FB950]/30',
+      cls: 'text-gov-positive bg-gov-positive/12 border-gov-positive/35',
       icon: <CheckCircle2 className="h-3 w-3" />,
     },
     GATEWAY_REJECTED: {
       label: 'Gateway rejected',
-      cls: 'text-[#F85149] bg-[#F85149]/10 border-[#F85149]/30',
+      cls: 'text-gov-negative bg-gov-negative/12 border-gov-negative/35',
       icon: <ShieldAlert className="h-3 w-3" />,
     },
     BROKER_REJECTED: {
       label: 'Broker rejected',
-      cls: 'text-[#F85149] bg-[#F85149]/10 border-[#F85149]/30',
+      cls: 'text-gov-negative bg-gov-negative/12 border-gov-negative/35',
       icon: <X className="h-3 w-3" />,
     },
     CANCELLED: {
       label: 'Cancelled',
-      cls: 'text-[#9AA7B4] bg-[#7D8A99]/10 border-[#7D8A99]/30',
+      cls: 'text-fg-secondary bg-fg-muted/12 border-fg-muted/35',
       icon: <Ban className="h-3 w-3" />,
     },
     EXPIRED: {
       label: 'Expired',
-      cls: 'text-[#9AA7B4] bg-[#7D8A99]/10 border-[#7D8A99]/30',
+      cls: 'text-fg-secondary bg-fg-muted/12 border-fg-muted/35',
       icon: <Hourglass className="h-3 w-3" />,
     },
     UNKNOWN_RECONCILING: {
       label: 'Reconciling — outcome unknown',
-      cls: 'text-[#D29922] bg-[#D29922]/15 border-[#D29922]/50 font-semibold',
+      cls: 'text-gov-warning bg-gov-warning/14 border-gov-warning/55 font-semibold',
       icon: <RefreshCw className="h-3 w-3" />,
     },
   };
@@ -138,7 +139,7 @@ export function OrderStatusBadge({ status }: { status: OrderStatus | string }) {
   }
 
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-[#7D8A99]/40 bg-[#7D8A99]/10 px-2 py-0.5 text-xs text-[#9AA7B4]">
+    <span className="inline-flex items-center gap-1 rounded border border-fg-muted/45 bg-fg-muted/12 px-2 py-0.5 text-xs text-fg-secondary">
       <HelpCircle className="h-3 w-3" aria-hidden="true" />
       <span>Unrecognised status: {status}</span>
     </span>
