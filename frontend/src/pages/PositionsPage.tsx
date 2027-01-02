@@ -1,5 +1,6 @@
 import * as Tabs from '@radix-ui/react-tabs';
 import { Download } from 'lucide-react';
+import { SideBadge, SignedPnl } from '@/components/MarketBadges';
 import { PositionSlTpTrack } from '@/components/positions/PositionSlTpTrack';
 import { TradeReportCard } from '@/components/reports';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
@@ -76,33 +77,33 @@ export function PositionsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-lg font-semibold text-[#E6EDF3]">
+      <h1 className="text-lg font-semibold text-fg-primary">
         Active Positions &amp; Order/Trade History
       </h1>
 
       <Tabs.Root defaultValue="open" className="space-y-4">
-        <Tabs.List className="flex gap-2 border-b border-[#2A3444] pb-2">
+        <Tabs.List className="flex flex-wrap gap-2 border-b border-hairline pb-2">
           <Tabs.Trigger
             value="open"
-            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+            className="rounded px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
           >
             Open Positions ({positions.data?.length ?? 0})
           </Tabs.Trigger>
           <Tabs.Trigger
             value="orders"
-            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+            className="rounded px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
           >
             Order Lifecycle (10-State)
           </Tabs.Trigger>
           <Tabs.Trigger
             value="history"
-            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+            className="rounded px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
           >
             Closed Trades
           </Tabs.Trigger>
           <Tabs.Trigger
             value="reports"
-            className="rounded px-3 py-1.5 text-xs font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+            className="rounded px-3 py-1.5 text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
           >
             Trade Reports ({reports.data?.items.length ?? 0})
           </Tabs.Trigger>
@@ -119,26 +120,28 @@ export function PositionsPage() {
           ) : positions.data && positions.data.length === 0 ? (
             <EmptyStateCard message="No open demo positions" />
           ) : (
-            <div className="rounded-md border border-[#2A3444] bg-[#121821] p-4 text-xs">
+            <div className="divide-y divide-hairline/60 rounded-md border border-hairline bg-surface-1 p-4 text-xs">
               {positions.data?.map((pos) => (
                 <div
                   key={pos.position_id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3444]/60 py-2"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
                 >
-                  <div className="min-w-[200px] flex-1 space-y-1">
-                    <span className="font-medium text-[#E6EDF3]">
-                      {pos.symbol} {pos.side} ({pos.remaining_lot} lots)
-                    </span>
+                  <div className="min-w-[220px] flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-fg-primary">{pos.symbol}</span>
+                      <SideBadge side={pos.side} />
+                      <span className="font-mono-num text-fg-secondary">{pos.remaining_lot} lots</span>
+                    </div>
                     <PositionSlTpTrack position={pos} />
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono-num font-semibold">{pos.unrealized_pnl}</span>
+                    <SignedPnl value={pos.unrealized_pnl} ccy="USD" />
                     {isOperator && (
                       <button
                         type="button"
                         disabled={closePos.isPending}
                         onClick={() => closePos.mutate(pos.position_id)}
-                        className="rounded border border-[#F85149]/50 bg-[#F85149]/10 px-2.5 py-1 text-[11px] font-medium text-[#FF7B72] disabled:opacity-40"
+                        className="rounded border border-gov-negative/55 bg-gov-negative/12 px-2.5 py-1 text-[11px] font-medium text-kill-armed-fg hover:bg-kill-bg hover:text-on-kill disabled:opacity-40"
                       >
                         Close Position
                       </button>
@@ -161,34 +164,43 @@ export function PositionsPage() {
           ) : orders.data && orders.data.items.length === 0 ? (
             <EmptyStateCard message="No demo orders recorded yet" />
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
-                <tr>
-                  <th className="py-2">Client ID</th>
-                  <th className="py-2">Pair</th>
-                  <th className="py-2">Side</th>
-                  <th className="py-2 text-right">Lots</th>
-                  <th className="py-2">Status</th>
-                  <th className="py-2">Updated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.data?.items.map((o) => (
-                  <tr key={o.order_id} className="border-b border-[#2A3444]/60">
-                    <td className="py-2 font-mono-num">{o.client_order_id}</td>
-                    <td className="py-2">{o.symbol}</td>
-                    <td className="py-2">{o.side}</td>
-                    <td className="py-2 text-right font-mono-num">{o.volume_lots}</td>
-                    <td className="py-2">
-                      <OrderStatusBadge status={o.status} />
-                    </td>
-                    <td className="py-2 font-mono-num text-[#9AA7B4]">
-                      {formatUtcShort(o.updated_at_utc)}
-                    </td>
+            <div className="overflow-x-auto rounded-md border border-hairline bg-surface-1 p-3">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="border-b border-hairline text-fg-secondary">
+                  <tr>
+                    <th className="py-2 pr-3">Client ID</th>
+                    <th className="py-2 pr-3">Pair</th>
+                    <th className="py-2 pr-3">Side</th>
+                    <th className="py-2 pr-3 text-right">Lots</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2">Updated</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {orders.data?.items.map((o) => (
+                    <tr
+                      key={o.order_id}
+                      className="border-b border-hairline/60 transition-colors hover:bg-surface-2/50"
+                    >
+                      <td className="py-2 pr-3 font-mono-num text-fg-primary">{o.client_order_id}</td>
+                      <td className="py-2 pr-3 font-medium text-fg-primary">{o.symbol}</td>
+                      <td className="py-2 pr-3">
+                        <SideBadge side={o.side} />
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono-num text-fg-primary">
+                        {o.volume_lots}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <OrderStatusBadge status={o.status} />
+                      </td>
+                      <td className="py-2 font-mono-num text-fg-secondary">
+                        {formatUtcShort(o.updated_at_utc)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Tabs.Content>
 
@@ -198,7 +210,7 @@ export function PositionsPage() {
               type="button"
               disabled={!history.data?.items.length}
               onClick={() => history.data && exportClosedTradesCsv(history.data.items)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#2A3444] bg-[#1A2230] px-3 py-1.5 text-xs text-[#E6EDF3] disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded border border-hairline bg-surface-2 px-3 py-1.5 text-xs text-fg-primary hover:border-accent-sky/55 disabled:opacity-40"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV (DEMO_DATA watermark)
@@ -214,35 +226,44 @@ export function PositionsPage() {
           ) : history.data && history.data.items.length === 0 ? (
             <EmptyStateCard message="No closed demo trades yet" />
           ) : history.data && history.data.items.length > 0 ? (
-            <div className="overflow-x-auto rounded-md border border-[#2A3444] bg-[#121821] p-3">
+            <div className="overflow-x-auto rounded-md border border-hairline bg-surface-1 p-3">
               <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <thead className="border-b border-hairline text-fg-secondary">
                   <tr>
-                    <th className="py-1.5 pr-3">Closed (UTC)</th>
-                    <th className="py-1.5 pr-3">Pair</th>
-                    <th className="py-1.5 pr-3">Side</th>
-                    <th className="py-1.5 pr-3 text-right">Lots</th>
-                    <th className="py-1.5 pr-3 text-right">Entry</th>
-                    <th className="py-1.5 pr-3 text-right">Exit</th>
-                    <th className="py-1.5 pr-3 text-right">Net P&amp;L</th>
-                    <th className="py-1.5">Reason</th>
+                    <th className="py-2 pr-3">Closed (UTC)</th>
+                    <th className="py-2 pr-3">Pair</th>
+                    <th className="py-2 pr-3">Side</th>
+                    <th className="py-2 pr-3 text-right">Lots</th>
+                    <th className="py-2 pr-3 text-right">Entry</th>
+                    <th className="py-2 pr-3 text-right">Exit</th>
+                    <th className="py-2 pr-3 text-right">Net P&amp;L</th>
+                    <th className="py-2">Reason</th>
                   </tr>
                 </thead>
                 <tbody>
                   {history.data.items.map((t) => (
-                    <tr key={t.position_id} className="border-b border-[#2A3444]/60">
-                      <td className="py-1.5 pr-3 font-mono-num text-[#9AA7B4]">
+                    <tr
+                      key={t.position_id}
+                      className="border-b border-hairline/60 transition-colors hover:bg-surface-2/50"
+                    >
+                      <td className="py-2 pr-3 font-mono-num text-fg-secondary">
                         {formatUtcShort(t.closed_at_utc)}
                       </td>
-                      <td className="py-1.5 pr-3 font-medium text-[#E6EDF3]">{t.symbol}</td>
-                      <td className="py-1.5 pr-3">{t.side}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.lots}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.entry_price}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono-num">{t.exit_price}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono-num font-semibold">
-                        {t.net_pnl}
+                      <td className="py-2 pr-3 font-medium text-fg-primary">{t.symbol}</td>
+                      <td className="py-2 pr-3">
+                        <SideBadge side={t.side} />
                       </td>
-                      <td className="py-1.5 text-[#9AA7B4]">{t.close_reason}</td>
+                      <td className="py-2 pr-3 text-right font-mono-num text-fg-primary">{t.lots}</td>
+                      <td className="py-2 pr-3 text-right font-mono-num text-fg-primary">
+                        {t.entry_price}
+                      </td>
+                      <td className="py-2 pr-3 text-right font-mono-num text-fg-primary">
+                        {t.exit_price}
+                      </td>
+                      <td className="py-2 pr-3 text-right">
+                        <SignedPnl value={t.net_pnl} ccy="USD" />
+                      </td>
+                      <td className="py-2 text-fg-secondary">{t.close_reason}</td>
                     </tr>
                   ))}
                 </tbody>
