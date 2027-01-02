@@ -6,6 +6,7 @@ import argparse
 import tempfile
 from pathlib import Path
 
+from app.db import open_persistent_stores
 from app.execution.demo_trade_runner import DemoTradeRunner, DemoTradeScenarioConfig
 
 
@@ -23,12 +24,14 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    with tempfile.TemporaryDirectory() as td:
+    with tempfile.TemporaryDirectory() as td, open_persistent_stores() as (audit_log, trading_repo):
         runner = DemoTradeRunner(DemoTradeScenarioConfig())
         report = runner.run(
             sentinel_path=Path(td) / "KILL_SWITCH.LOCK",
             model_dir=args.model_dir,
             output_json_path=args.output_json,
+            audit_log=audit_log,
+            trading_repo=trading_repo,
         )
     print(
         f"Executed DEMO trade {report.symbol} {report.side.value} {report.volume_lots} lots | "
