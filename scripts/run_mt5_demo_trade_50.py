@@ -10,14 +10,36 @@ import time
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
+
+from app.db import open_persistent_stores
 from app.domain.enums import Timeframe
 from app.execution.live_demo_trade_runner import (
+    LiveDemoExecutionResult,
     LiveMT5DemoConfig,
     LiveMT5DemoTradeRunner,
     load_signing_key_from_b64,
     read_local_env_kv,
     summarize_preflight,
 )
+
+
+def _blocked(reason: str, gateway_url: str, approve: bool) -> int:
+    """Print a concise operator-facing BLOCKED message (no traceback) and return exit code 2."""
+    print(f"BLOCKED: {reason}", file=sys.stderr)
+    print(f"  Gateway URL: {gateway_url}", file=sys.stderr)
+    print(
+        "  Start the gateway in another shell with: "
+        ".\\.venv\\Scripts\\python.exe -m scripts.run_mt5_gateway",
+        file=sys.stderr,
+    )
+    if approve:
+        print(
+            "  WARNING: --approve was set. Check the MT5 terminal for open demo positions "
+            "before retrying; do not assume no order was placed.",
+            file=sys.stderr,
+        )
+    return 2
 
 
 def main() -> int:
@@ -68,7 +90,42 @@ def main() -> int:
         signing_key=load_signing_key_from_b64(priv_b64),
     )
     preflight_only = args.preflight_only or not args.approve
-    with tempfile.TemporaryDirectory() as td:
+    try:
+        res = _execute(runner, cfg.symbol, args, preflight_only)
+    except httpx.TimeoutException:
+        return _blocked("MT5 Demo Gateway timed out.", gateway_url, args.approve)
+    except httpx.TransportError as exc:
+        return _blocked(
+            f"MT5 Demo Gateway is unreachable ({type(exc).__name__}). Is it running?",
+            gateway_url,
+            args.approve,
+        )
+    except httpx.HTTPStatusError as exc:
+        return _blocked(
+            f"MT5 Demo Gateway rejected the request (HTTP {exc.response.status_code}). "
+            "Check MT5_IPC_AUTH_TOKEN in .env.risk.local matches the gateway.",
+            gateway_url,
+            args.approve,
+        )
+    except RuntimeError as exc:
+        return _blocked(str(exc), gateway_url, args.approve)
+    print(json.dumps({"preflight": summarize_preflight(res.preflight)}, indent=2))
+    print(
+        f"executed={res.executed} order_id={res.order_id} status={res.order_status} "
+        f"retcode={res.broker_retcode} position_ticket={res.broker_position_ticket} "
+        f"fill_price={res.fill_price} reconciled={res.reconciled} closed={res.closed} "
+        f"notes={res.notes}"
+    )
+    return 0
+
+
+def _execute(
+    runner: LiveMT5DemoTradeRunner,
+    symbol: str,
+    args: argparse.Namespace,
+    preflight_only: bool,
+) -> LiveDemoExecutionResult:
+    with tempfile.TemporaryDirectory() as td, open_persistent_stores() as (audit_log, trading_repo):
         sentinel = Path(td) / "KILL_SWITCH.LOCK"
         if args.wait_for_open:
             while True:
@@ -80,7 +137,7 @@ def main() -> int:
                 if check.preflight.tick_valid:
                     break
                 print(
-                    f"Waiting for live ticks on {cfg.symbol}: {check.preflight.market_status} "
+                    f"Waiting for live ticks on {symbol}: {check.preflight.market_status} "
                     f"(retrying in {args.poll_seconds}s)",
                     flush=True,
                 )
@@ -91,15 +148,10 @@ def main() -> int:
             output_json_path=args.output_json,
             preflight_only=preflight_only,
             approved_by_human=bool(args.approve),
+            audit_log=audit_log if not preflight_only else None,
+            trading_repo=trading_repo if not preflight_only else None,
         )
-    print(json.dumps({"preflight": summarize_preflight(res.preflight)}, indent=2))
-    print(
-        f"executed={res.executed} order_id={res.order_id} status={res.order_status} "
-        f"retcode={res.broker_retcode} position_ticket={res.broker_position_ticket} "
-        f"fill_price={res.fill_price} reconciled={res.reconciled} closed={res.closed} "
-        f"notes={res.notes}"
-    )
-    return 0
+    return res
 
 
 if __name__ == "__main__":
