@@ -33,7 +33,7 @@ export function App() {
         <Route
           path="*"
           element={
-            <div className="rounded-md border border-[#2A3444] bg-[#121821] p-6 text-sm text-[#9AA7B4]">
+            <div className="rounded-md border border-hairline bg-surface-1 p-6 text-sm text-fg-secondary">
               404 — Route not found. Use the side navigation to return to Command Center.
             </div>
           }
