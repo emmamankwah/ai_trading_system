@@ -20,6 +20,8 @@ import {
   timeframeSeconds,
   type CandlePoint,
 } from '@/lib/indicators';
+import { getThemeDefinition } from '@/lib/themes';
+import { useAppStore } from '@/stores/appStore';
 import type { Candle, PriceTick, SupportResistanceZoneView, Timeframe } from '@/types/domain';
 
 export interface IndicatorConfig {
