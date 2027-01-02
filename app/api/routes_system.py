@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from app.api.auth import SessionRecord, require_operator
 from app.api.ws import WsConnectionHub
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol
 from app.domain.api_models import (
     AlertItemDTO,
     AuditEventsPageResponse,
@@ -40,7 +40,7 @@ def _risk_led_for(state: KillSwitchState) -> HealthLevel:
 def system_health(request: Request) -> SystemHealthResponse:
     settings = request.app.state.settings
     ks: KillSwitchController = request.app.state.kill_switch
-    audit: InMemoryAuditLog = request.app.state.audit_log
+    audit: AuditLogProtocol = request.app.state.audit_log
     market_store: MarketDataStore = request.app.state.market_store
     feed_worker: MT5MarketFeedWorker | None = getattr(
         request.app.state, "market_feed_worker", None
@@ -249,6 +249,6 @@ def list_audit_events(
     correlation_id: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> AuditEventsPageResponse:
-    audit: InMemoryAuditLog = request.app.state.audit_log
+    audit: AuditLogProtocol = request.app.state.audit_log
     items = audit.list_events(correlation_id=correlation_id, limit=limit)
     return AuditEventsPageResponse(items=items, next_cursor=None)
