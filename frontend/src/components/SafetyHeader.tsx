@@ -46,28 +46,29 @@ export function SafetyHeader({
   function renderExecutionPill() {
     if (!health) {
       return (
-        <span className="inline-flex items-center gap-1 rounded border border-[#7D8A99]/40 px-2 py-0.5 text-xs text-[#9AA7B4]">
-          <HelpCircle className="h-3 w-3" aria-hidden="true" /> MODE UNKNOWN
+        <span className="inline-flex shrink-0 items-center gap-1 rounded border border-fg-muted/45 px-2 py-0.5 text-xs whitespace-nowrap text-fg-secondary">
+          <HelpCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">MODE </span>UNKNOWN
         </span>
       );
     }
     if (health.execution_mode === 'paper_sim') {
       return (
-        <span className="inline-flex items-center gap-1 rounded border border-[#58A6FF]/50 bg-[#58A6FF]/10 px-2 py-0.5 text-xs font-medium text-[#58A6FF]">
-          ◇ PAPER SIMULATOR
+        <span className="inline-flex shrink-0 items-center gap-1 rounded border border-accent-sky/45 bg-accent-sky/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-accent-sky">
+          ◇ <span className="hidden sm:inline">PAPER </span>SIM<span className="hidden xl:inline">ULATOR</span>
         </span>
       );
     }
     if (health.execution_mode === 'demo_mt5' && health.demo_verified) {
       return (
-        <span className="inline-flex items-center gap-1 rounded border border-[#3FB950]/50 bg-[#3FB950]/10 px-2 py-0.5 text-xs font-medium text-[#3FB950]">
-          ◉ MT5 DEMO VERIFIED
+        <span className="inline-flex shrink-0 items-center gap-1 rounded border border-gov-positive/45 bg-gov-positive/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-gov-positive">
+          ◉ MT5 DEMO<span className="hidden xl:inline"> VERIFIED</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 rounded border border-[#F85149]/50 bg-[#F85149]/10 px-2 py-0.5 text-xs font-medium text-[#F85149]">
-        ⚠ MT5 DEMO — UNVERIFIED
+      <span className="inline-flex shrink-0 items-center gap-1 rounded border border-gov-negative/50 bg-gov-negative/12 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-gov-negative">
+        ⚠ MT5<span className="hidden xl:inline"> DEMO —</span> UNVERIFIED
       </span>
     );
   }
@@ -79,10 +80,12 @@ export function SafetyHeader({
           type="button"
           onClick={onOpenRearm}
           disabled={!isOperator}
-          className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded bg-kill-bg px-2.5 text-xs font-bold whitespace-nowrap text-on-kill hover:bg-kill-bg-hover disabled:opacity-50 xl:px-3"
         >
-          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-          HALTED [LOCKED_OUT] · Re-arm…
+          <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            HALTED<span className="hidden xl:inline"> [LOCKED_OUT]</span> · Re-arm…
+          </span>
         </button>
       );
     }
@@ -92,18 +95,22 @@ export function SafetyHeader({
           type="button"
           onClick={onOpenTrip}
           disabled={!isOperator}
-          className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded bg-kill-bg px-2.5 text-xs font-bold whitespace-nowrap text-on-kill hover:bg-kill-bg-hover disabled:opacity-50 xl:px-3"
         >
-          <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-          HALTED [HALT_NEW_ENTRIES]
+          <Pause className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            HALTED<span className="hidden xl:inline"> [HALT_NEW_ENTRIES]</span>
+          </span>
         </button>
       );
     }
     if (ksState === 'EMERGENCY_FLATTEN') {
       return (
-        <span className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white">
-          <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-          HALTED [EMERGENCY_FLATTEN]
+        <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded bg-kill-bg px-2.5 text-xs font-bold whitespace-nowrap text-on-kill xl:px-3">
+          <Square className="h-3.5 w-3.5 shrink-0 fill-current" aria-hidden="true" />
+          <span>
+            HALTED<span className="hidden xl:inline"> [EMERGENCY_FLATTEN]</span>
+          </span>
         </span>
       );
     }
@@ -112,38 +119,48 @@ export function SafetyHeader({
         type="button"
         onClick={onOpenTrip}
         disabled={!isOperator}
-        className="inline-flex h-8 items-center gap-1.5 rounded bg-[#B62324] px-3 text-xs font-bold text-white hover:bg-[#D1242F] disabled:opacity-50"
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded border border-gov-negative/70 bg-kill-bg/15 px-2.5 text-xs font-bold whitespace-nowrap text-kill-armed-fg transition-colors hover:bg-kill-bg hover:text-on-kill disabled:opacity-50 xl:px-3"
       >
-        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-        {ksState === 'ARMED'
-          ? 'EMERGENCY KILL SWITCH · TRADING ARMED [DEMO]'
-          : 'EMERGENCY KILL SWITCH · STATE UNKNOWN'}
+        <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          <span className="hidden xl:inline">EMERGENCY </span>KILL SWITCH ·{' '}
+          {ksState === 'ARMED' ? (
+            <>
+              <span className="hidden xl:inline">TRADING </span>ARMED
+              <span className="hidden xl:inline"> [DEMO]</span>
+            </>
+          ) : (
+            'UNKNOWN'
+          )}
+        </span>
       </button>
     );
   }
 
   return (
-    <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-[#2A3444] bg-[#1A2230] px-3">
-      <div className="flex items-center gap-2.5">
+    <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-2 border-b border-hairline bg-surface-2 px-3 xl:gap-3">
+      <div className="flex min-w-0 items-center gap-2 xl:gap-2.5">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 rounded bg-[#F2C94C] px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#1A1300] hover:bg-[#F5D66B]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded border border-gov-warning/55 bg-gov-warning/12 px-2 py-1 text-xs font-bold tracking-wide whitespace-nowrap text-gov-warning transition-colors hover:bg-gov-warning/20 xl:px-2.5"
           title="Return to platform landing page"
         >
-          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          DEMO MODE ONLY — NO REAL MONEY
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            DEMO MODE ONLY<span className="hidden xl:inline"> — NO REAL MONEY</span>
+          </span>
         </Link>
         {renderExecutionPill()}
       </div>
 
-      <div className="hidden items-center gap-4 text-xs text-[#9AA7B4] lg:flex">
-        <span className="font-mono-num text-[#E6EDF3]">
+      <div className="hidden shrink-0 items-center gap-3 text-xs text-fg-secondary lg:flex xl:gap-4">
+        <span className="font-mono-num whitespace-nowrap text-fg-primary">
           {utcTime} UTC {offsetWarning ? '⚠' : ''}
         </span>
         {marketSession.data && (
           <span
-            className={`text-[11px] font-medium ${
-              marketSession.data.active_blackout ? 'text-[#D29922]' : 'text-[#9AA7B4]'
+            className={`hidden text-[11px] font-medium whitespace-nowrap xl:inline ${
+              marketSession.data.active_blackout ? 'text-gov-warning' : 'text-fg-secondary'
             }`}
           >
             {marketSession.data.active_blackout
@@ -153,23 +170,23 @@ export function SafetyHeader({
                 : 'OFF-HOURS'}
           </span>
         )}
-        <div className="flex items-center gap-3">
-          <Link to="/system?component=mt5">
+        <div className="flex items-center gap-2 xl:gap-3">
+          <Link to="/system?component=mt5" className="hover:opacity-85">
             <HealthBadge level={health?.leds.mt5 ?? 'UNKNOWN'} label="MT5" />
           </Link>
-          <Link to="/system?component=feed">
+          <Link to="/system?component=feed" className="hover:opacity-85">
             <HealthBadge level={health?.leds.feed ?? 'UNKNOWN'} label="Feed" />
           </Link>
-          <Link to="/system?component=db">
+          <Link to="/system?component=db" className="hover:opacity-85">
             <HealthBadge level={health?.leds.db ?? 'UNKNOWN'} label="DB" />
           </Link>
-          <Link to="/system?component=risk">
+          <Link to="/system?component=risk" className="hover:opacity-85">
             <HealthBadge level={health?.leds.risk ?? 'UNKNOWN'} label="Risk" />
           </Link>
           {unackedCount > 0 && (
             <Link
-              to="/system"
-              className="rounded border border-[#D29922]/50 bg-[#D29922]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E3B341]"
+              to="/system?tab=alerts"
+              className="shrink-0 rounded border border-gov-warning/55 bg-gov-warning/14 px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-gov-warning hover:bg-gov-warning/22"
             >
               {unackedCount} alert{unackedCount === 1 ? '' : 's'}
             </Link>
@@ -177,11 +194,15 @@ export function SafetyHeader({
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 xl:gap-2.5">
+        <ThemeSwitcher compact />
         {renderKillButton()}
         {session ? (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#9AA7B4]">
+          <div className="flex shrink-0 items-center gap-2">
+            <span
+              className="hidden max-w-[120px] truncate text-xs text-fg-secondary sm:inline"
+              title={`${session.username} (${session.role})`}
+            >
               {session.username} ({session.role})
             </span>
             <button
@@ -192,20 +213,20 @@ export function SafetyHeader({
                 });
               }}
               disabled={logoutMutation.isPending}
-              className="inline-flex items-center gap-1 rounded border border-[#2A3444] bg-[#0B0F14] px-2 py-0.5 text-[11px] font-medium text-[#E6EDF3] hover:border-[#58A6FF]/60 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1 rounded border border-hairline bg-canvas px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg-primary hover:border-accent-sky/60 disabled:opacity-50"
             >
-              <LogOut className="h-3 w-3" aria-hidden="true" />
+              <LogOut className="h-3 w-3 shrink-0" aria-hidden="true" />
               Sign out
             </button>
           </div>
         ) : (
-          <div className="flex items-center gap-2.5 text-xs">
-            <Link to="/login" className="text-[#58A6FF] hover:underline">
+          <div className="flex shrink-0 items-center gap-2 text-xs whitespace-nowrap">
+            <Link to="/login" className="text-accent-sky hover:underline">
               Sign in
             </Link>
             <Link
               to="/signup"
-              className="rounded border border-[#2A3444] bg-[#0B0F14] px-2 py-0.5 text-[#E6EDF3] hover:border-[#58A6FF]/60"
+              className="rounded border border-hairline bg-canvas px-2 py-1 text-fg-primary hover:border-accent-sky/60"
             >
               Sign up
             </Link>
