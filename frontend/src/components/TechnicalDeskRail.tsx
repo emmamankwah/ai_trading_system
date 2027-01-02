@@ -15,6 +15,7 @@ interface Props {
   liveTick?: PriceTick;
   analysis?: TechnicalAnalysisView;
   session?: SessionState;
+  onClose?: () => void;
 }
 
 function computeBiasPercent(analysis?: TechnicalAnalysisView): {
