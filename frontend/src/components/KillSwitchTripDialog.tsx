@@ -145,14 +145,14 @@ export function KillSwitchTripDialog({
                 </select>
               </label>
 
-              <label className="block text-xs font-medium text-[#9AA7B4]">
+              <label className="block text-xs font-medium text-fg-secondary">
                 Optional note
                 <input
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Additional context for audit log..."
-                  className="mt-1 w-full rounded border border-[#2A3444] bg-[#0B0F14] px-3 py-1.5 text-sm text-[#E6EDF3]"
+                  className="mt-1 w-full rounded border border-hairline bg-canvas px-3 py-1.5 text-sm text-fg-primary placeholder:text-fg-muted"
                 />
               </label>
             </div>
@@ -162,7 +162,7 @@ export function KillSwitchTripDialog({
                 <button
                   type="button"
                   disabled={submitting}
-                  className="rounded border border-[#2A3444] bg-[#1A2230] px-4 py-2 text-sm font-medium text-[#E6EDF3] hover:bg-[#2A3444]"
+                  className="rounded border border-hairline bg-surface-2 px-4 py-2 text-sm font-medium text-fg-primary hover:bg-hairline"
                 >
                   Cancel
                 </button>
@@ -171,7 +171,7 @@ export function KillSwitchTripDialog({
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitTrip()}
-                className="rounded bg-[#B62324] px-4 py-2 text-sm font-semibold text-white hover:bg-[#D1242F] disabled:opacity-60"
+                className="rounded bg-kill-bg px-4 py-2 text-sm font-semibold text-on-kill hover:bg-kill-bg-hover disabled:opacity-60"
               >
                 {submitting
                   ? 'Confirming halt...'
@@ -187,33 +187,33 @@ export function KillSwitchTripDialog({
       <AlertDialog.Root open={failureOpen} onOpenChange={setFailureOpen}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
-          <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-[#F85149] bg-[#121821] p-6 shadow-2xl">
-            <div className="flex items-center gap-2 text-[#F85149]">
+          <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border-2 border-gov-negative bg-surface-1 p-6 shadow-2xl">
+            <div className="flex items-center gap-2 text-gov-negative">
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-              <AlertDialog.Title className="text-base font-bold text-[#F85149]">
+              <AlertDialog.Title className="text-base font-bold text-gov-negative">
                 KILL SWITCH NOT CONFIRMED
               </AlertDialog.Title>
             </div>
-            <AlertDialog.Description className="mt-2 text-sm text-[#E6EDF3]">
+            <AlertDialog.Description className="mt-2 text-sm text-fg-primary">
               The server did not confirm the halt request ({failureDetail}). Use the out-of-band CLI
               or OS sentinel immediately:
             </AlertDialog.Description>
 
-            <div className="mt-3 rounded border border-[#2A3444] bg-[#0B0F14] p-3 font-mono-num text-xs text-[#E6EDF3]">
-              <div className="mb-1 flex items-center justify-between text-[#9AA7B4]">
+            <div className="mt-3 rounded border border-hairline bg-canvas p-3 font-mono-num text-xs text-fg-primary">
+              <div className="mb-1 flex items-center justify-between text-fg-secondary">
                 <span className="inline-flex items-center gap-1">
                   <Terminal className="h-3.5 w-3.5" aria-hidden="true" /> Out-of-band CLI fallback
                 </span>
                 <button
                   type="button"
                   onClick={() => void navigator.clipboard?.writeText('python scripts/kill_switch.py --trip')}
-                  className="inline-flex items-center gap-1 text-[#58A6FF] hover:underline"
+                  className="inline-flex items-center gap-1 text-accent-sky hover:underline"
                 >
                   <Copy className="h-3 w-3" aria-hidden="true" /> Copy
                 </button>
               </div>
               <code>python scripts/kill_switch.py --trip</code>
-              <div className="mt-2 text-[11px] text-[#9AA7B4]">
+              <div className="mt-2 text-[11px] text-fg-secondary">
                 OS Sentinel: <code>C:\ProgramData\ai_forex\KILL_SWITCH.LOCK</code>
               </div>
             </div>
@@ -222,7 +222,7 @@ export function KillSwitchTripDialog({
               <button
                 type="button"
                 onClick={() => setFailureOpen(false)}
-                className="rounded border border-[#2A3444] bg-[#1A2230] px-3 py-2 text-xs font-medium text-[#E6EDF3]"
+                className="rounded border border-hairline bg-surface-2 px-3 py-2 text-xs font-medium text-fg-primary hover:bg-hairline"
               >
                 I have used the CLI fallback
               </button>
@@ -230,7 +230,7 @@ export function KillSwitchTripDialog({
                 type="button"
                 disabled={submitting}
                 onClick={() => void submitTrip()}
-                className="rounded bg-[#B62324] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D1242F]"
+                className="rounded bg-kill-bg px-4 py-2 text-xs font-semibold text-on-kill hover:bg-kill-bg-hover"
               >
                 Retry API Trip
               </button>
