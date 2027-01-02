@@ -18,6 +18,7 @@ from app.agents.state_summary import StateSummaryBuilder
 from app.agents.technical_agent import TechnicalAnalysisAgent
 from app.analysis.indicators import atr
 from app.core.event_bus import EventBus
+from app.db.trading_repo import TradingRepository
 from app.domain.analysis import TechnicalSnapshotDTO
 from app.domain.enums import KillSwitchState
 from app.domain.events import EventEnvelope
@@ -75,6 +76,7 @@ class AIEngineCoordinator:
         approval_queue: PendingApprovalQueue | None = None,
         automation_mode: Literal["semi_auto", "auto"] = "semi_auto",
         notify_dashboard: DashboardNotifier | None = None,
+        trading_repo: TradingRepository | None = None,
     ) -> None:
         self._store = market_store
         self._bus = event_bus
@@ -82,6 +84,7 @@ class AIEngineCoordinator:
         self._om = order_manager
         self._pm = portfolio_manager
         self._ks = kill_switch
+        self._repo = trading_repo
         self._calendar = calendar_guard
         self._sessions = session_calendar or SessionCalendar()
         self._ml = ml_agent or MLAdvisoryAgent()
@@ -190,6 +193,8 @@ class AIEngineCoordinator:
             await self._emit_dashboard("strategy.signal.updated", signal.model_dump(mode="json"))
             return
 
+        if self._repo is not None:
+            self._repo.record_proposal(proposal)
         evaluation = self._evaluator.evaluate(
             proposal=proposal,
             snapshot=snapshot,
@@ -197,6 +202,8 @@ class AIEngineCoordinator:
             instrument=inst,
             now_utc=now,
         )
+        if self._repo is not None:
+            self._repo.record_evaluation(evaluation)
         if evaluation.verdict != "PASS":
             signal = HybridSignalDTO(
                 correlation_id=event.correlation_id,
@@ -381,6 +388,8 @@ class AIEngineCoordinator:
             rolling_median_spread_pips=median_spread,
             open_positions=self._pm.list_open_positions(),
         )
+        if self._repo is not None:
+            self._repo.record_risk_decision(risk_decision)
         await self._emit_dashboard(
             "risk.verdict.issued", risk_decision.model_dump(mode="json")
         )
