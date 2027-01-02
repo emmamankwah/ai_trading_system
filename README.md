@@ -1,936 +1,227 @@
 # AI Forex Trading System
-### An Advanced Hybrid AI-Powered Forex Market Analysis and Paper-Trading Platform
 
-**Project Name:** AI Forex  
-**Programming Language:** Python  
-**Backend:** FastAPI  
-**Frontend:** React  
-**Database:** PostgreSQL  
-**Artificial Intelligence:** Machine Learning + Technical Analysis  
-**Architecture:** Modular, Event-Driven Architecture  
-**Trading Market:** Foreign Exchange (Forex)  
-**Execution Environment:** Paper Trading / Simulation
+### A hybrid AI-assisted Forex analysis and **demo-only** trading platform (Python · MetaTrader 5 · FastAPI · PostgreSQL · React)
+
+> [!IMPORTANT]
+> **DEMO / PAPER ONLY.** The system supports exactly two execution modes: `paper_sim` (in-process simulator) and `demo_mt5` (a MetaTrader 5 **demo** account via an isolated gateway). There is **no live-trading path**, and live trading will not be enabled without explicit human approval.
+
+**Status:** Active development. Analysis, ML, risk, paper execution, MT5 demo execution, API and dashboard are implemented and tested.
+**Pairs:** EUR/USD, GBP/USD, USD/JPY (M15)
+**Python:** 3.12+ (CI runs 3.13)
 
 ---
 
-# 1. Project Description
+## 1. What the system does
 
-## Overview
-
-AI Forex is an advanced AI-powered foreign exchange market analysis and automated paper-trading platform designed to continuously monitor forex markets, analyse market conditions, identify potential trading opportunities, generate trading decisions and manage simulated trading positions.
-
-The system combines traditional technical analysis with machine learning to develop a hybrid intelligence engine capable of evaluating market behaviour using historical and real-time market data.
-
-Unlike conventional rule-based trading bots that depend entirely on predefined conditions, AI Forex integrates multiple analytical components to evaluate market conditions and produce structured, explainable trading decisions.
-
-The platform is designed around an event-driven architecture, allowing its components to communicate and respond to incoming market events without requiring constant manual intervention.
-
-It also provides a real-time dashboard where users can monitor market prices, AI-generated signals, simulated positions, account performance, trading history and risk exposure.
-
-**The initial implementation will use paper trading and simulated execution. It will not place real-money trades.**
-
----
-
-# 2. Project Objectives
-
-The primary objective is to develop an intelligent forex market analysis system capable of operating continuously and independently within a controlled simulation environment.
-
-The system aims to:
-
-1. Continuously monitor forex markets through live market data streaming.
-2. Analyse market conditions using technical indicators.
-3. Apply machine learning to identify patterns in historical market data.
-4. Combine technical analysis and machine learning predictions.
-5. Generate intelligent BUY, SELL and HOLD signals.
-6. Evaluate trading opportunities using predefined risk-management policies.
-7. Automatically execute approved simulated trades.
-8. Monitor open simulated positions.
-9. Manage stop-loss and take-profit conditions within the simulator.
-10. Maintain trading records and portfolio information.
-11. Provide a real-time dashboard for monitoring system activities.
-12. Evaluate strategy performance through historical backtesting.
-
----
-
-# 3. Core System Capabilities
-
-## 3.1 Live Forex Market Monitoring
-
-The system continuously monitors selected forex currency pairs and receives incoming market price updates.
-
-Initial currency pairs:
-
-- EUR/USD
-- GBP/USD
-- USD/JPY
-
-Additional currency pairs can be introduced later.
-
-Market data may include:
-
-- Bid prices.
-- Ask prices.
-- Spread.
-- Open prices.
-- High prices.
-- Low prices.
-- Close prices.
-- Timestamps.
-- Tick updates.
-- Historical price records.
-
-The market data service will communicate with external market data providers through dedicated provider adapters.
-
-A streaming component will process incoming updates asynchronously.
-
-**Primary technologies:**
-- Python
-- asyncio
-- WebSockets
-- Pandas
-- NumPy
-
-## 3.2 Real-Time Market Analysis
-
-The analysis engine evaluates changing market conditions using technical indicators and price behaviour.
-
-The initial technical indicators include:
-
-| Indicator | Description |
-|---|---|
-| RSI | Measures price momentum and identifies potentially overbought or oversold conditions. |
-| MACD | Evaluates momentum and trend changes. |
-| EMA | Identifies trends using exponentially weighted prices. |
-| SMA | Calculates average price movement. |
-| Bollinger Bands | Evaluates price volatility and relative price position. |
-| ATR | Measures market volatility. |
-
-The analysis engine transforms raw market data into structured features that can be consumed by the machine learning and decision engines.
-
-## 3.3 Hybrid AI Intelligence
-
-The intelligence layer combines technical analysis and machine learning.
-
-It consists of three major components.
-
-### A. Technical Analysis Agent
-
-Responsible for evaluating market conditions using technical indicators.
-
-Its responsibilities include:
-
-- Trend identification.
-- Momentum analysis.
-- Volatility evaluation.
-- Indicator interpretation.
-- Technical signal generation.
-
-### B. Machine Learning Agent
-
-Responsible for identifying statistical patterns in historical market data.
-
-The initial machine learning approach will use supervised learning.
-
-Models to investigate include:
-
-- Random Forest.
-- Gradient Boosting.
-- XGBoost.
-- Neural Networks.
-
-The initial prediction task will classify market conditions into:
-
-- Bullish.
-- Bearish.
-- Neutral.
-
-The ML engine will also evaluate model confidence and prediction quality.
-
-Models will be evaluated using chronological validation and out-of-sample testing to reduce data leakage.
-
-### C. Hybrid Decision Engine
-
-The decision engine combines the outputs of the technical analysis and machine learning components.
-
-It evaluates:
-
-- Technical signals.
-- ML predictions.
-- Prediction confidence.
-- Market volatility.
-- Trend confirmation.
-- Risk constraints.
-
-Possible outputs:
-
-- BUY
-- SELL
-- HOLD
-
-The engine will also generate explanations describing why a particular decision was produced.
-
-Example:
-
-```json
-{
-    "currency_pair": "EUR/USD",
-    "technical_signal": "BULLISH",
-    "ml_prediction": "BULLISH",
-    "confidence": 0.78,
-    "final_decision": "HOLD",
-    "reason": "Additional market confirmation required"
-}
-```
-
-This is an illustrative output, not a live trading recommendation.
-
----
-
-# 4. Risk Management Engine
-
-The risk management engine is responsible for evaluating proposed simulated positions before execution.
-
-It operates independently of the AI prediction engine.
-
-Its responsibilities include:
-
-- Position-size calculations.
-- Maximum simulated exposure.
-- Maximum permitted account drawdown.
-- Stop-loss validation.
-- Take-profit validation.
-- Trading frequency limits.
-- Open-position limits.
-- Portfolio exposure monitoring.
-
-The risk engine can reject a proposed trade even when the AI produces a BUY or SELL signal.
-
-This separation ensures that the prediction engine cannot bypass risk-management restrictions.
-
----
-
-# 5. Automated Paper-Trading Engine
-
-The paper-trading engine simulates the execution and management of trading positions.
-
-It receives approved decisions from the risk-management component.
-
-Its responsibilities include:
-
-1. Validate simulated trade instructions.
-2. Simulate market order execution.
-3. Account for bid-ask spreads.
-4. Model transaction costs and slippage.
-5. Create simulated positions.
-6. Update open positions.
-7. Evaluate stop-loss conditions.
-8. Evaluate take-profit conditions.
-9. Calculate realised and unrealised profit/loss.
-10. Record completed transactions.
-
-The trading engine will not directly interact with a real-money brokerage account.
-
-### Simulated trade lifecycle
+The platform watches selected Forex pairs, analyses them with deterministic technical analysis plus a machine-learning classifier, fuses those views into a trade proposal, and then passes every proposal through an **independent, deterministic risk engine** and a **human approval step** before anything is executed on a paper or demo account.
 
 ```text
-AI SIGNAL GENERATED
-        |
-        v
-RISK VALIDATION
-        |
-        v
-TRADE APPROVED?
-        |
-   +----+----+
-   |         |
-  YES        NO
-   |         |
-   v         v
-SIMULATE   REJECT
-EXECUTION
-   |
-   v
-CREATE POSITION
-   |
-   v
-MONITOR POSITION
-   |
-   v
-STOP LOSS / TAKE PROFIT
-   |
-   v
-CLOSE POSITION
-   |
-   v
-UPDATE PORTFOLIO
-   |
-   v
-SAVE TRADE HISTORY
+Market data (MT5 demo feed / replay)
+   → Validation (reject stale / invalid ticks)
+   → Technical, fundamental (calendar) & ML analysis
+   → Hybrid decision engine → unsigned TradeProposal (no lot size)
+   → Independent strategy evaluator
+   → Human-in-the-loop approval + kill-switch check
+   → Deterministic risk engine (gates, sizing) → signed single-use approval token
+   → Order manager → Paper simulator  OR  MT5 demo gateway
+   → Position monitor, reconciliation, hash-chained audit log
+   → FastAPI REST + WebSocket → React dashboard
 ```
 
----
-
-# 6. Trade Management System
-
-The trade management service monitors all simulated open positions.
-
-It tracks:
-
-- Currency pair.
-- Position direction.
-- Entry price.
-- Current price.
-- Position size.
-- Stop-loss price.
-- Take-profit price.
-- Unrealised profit/loss.
-- Position status.
-- Opening timestamp.
-- Closing timestamp.
-
-The service continuously evaluates whether positions satisfy their closing conditions.
-
-It also updates portfolio performance whenever positions are opened or closed.
+**Key design principle:** AI components can only *propose*. They never size positions, never sign approvals, and cannot import execution or broker code.
 
 ---
 
-# 7. Real-Time Dashboard
+## 2. Architecture
 
-The frontend provides a central interface for monitoring the entire system.
-
-It will be developed using React.
-
-### Dashboard components
-
-**A. Overview**
-
-Displays:
-
-- Simulated account balance.
-- Equity.
-- Available simulated funds.
-- Total open positions.
-- Realised profit/loss.
-- Unrealised profit/loss.
-
-**B. Market Watch**
-
-Displays:
-
-- Currency pairs.
-- Bid prices.
-- Ask prices.
-- Spreads.
-- Price changes.
-- Market status.
-
-**C. Market Charts**
-
-Displays:
-
-- Candlestick charts.
-- Historical price movements.
-- Technical indicators.
-- Market trends.
-- AI-generated signals.
-
-**D. AI Intelligence Monitor**
-
-Displays:
-
-- Technical analysis results.
-- ML predictions.
-- Prediction confidence.
-- Final decisions.
-- Decision explanations.
-
-**E. Open Positions**
-
-Displays:
-
-- Active simulated positions.
-- Entry prices.
-- Current prices.
-- Stop-loss levels.
-- Take-profit levels.
-- Unrealised profit/loss.
-
-**F. Trade History**
-
-Displays:
-
-- Previous trades.
-- Entry and exit prices.
-- Trade direction.
-- Position size.
-- Closing reason.
-- Realised profit/loss.
-
-**G. Risk Monitor**
-
-Displays:
-
-- Current exposure.
-- Account drawdown.
-- Position limits.
-- Risk-policy status.
-
-**H. Performance Analytics**
-
-Displays:
-
-- Win rate.
-- Total simulated returns.
-- Average profit per trade.
-- Average loss per trade.
-- Maximum drawdown.
-- Profit factor.
-- Number of completed trades.
-
-### Real-time communication
-
-FastAPI WebSockets will provide communication between the backend and React frontend.
-
-This allows the dashboard to receive updates without repeatedly refreshing the page.
-
----
-
-# 8. System Architecture
-
-AI Forex follows a modular, event-driven architecture.
-
-Each major subsystem performs a specific responsibility and communicates with other components through defined interfaces.
-
-### High-level architecture
-
-```text
-                  AI FOREX PLATFORM
-                          |
-          +---------------+---------------+
-          |                               |
-       FRONTEND                        BACKEND
-        React                           FastAPI
-          |                               |
-          |                         API CONTROLLERS
-          |                               |
-          |                         CORE SERVICES
-          |                               |
-          |             +-----------------+----------------+
-          |             |                 |                |
-          |         MARKET DATA       INTELLIGENCE      DATABASE
-          |             |                 |                |
-          |         Collector         Technical        PostgreSQL
-          |             |             Analysis             |
-          |         Streaming              |               |
-          |             |              ML Engine           |
-          |         Processor              |               |
-          |             |             Decision Engine      |
-          |             |                  |               |
-          |             +------------------+               |
-          |                                |                |
-          |                         RISK MANAGEMENT         |
-          |                                |                |
-          |                         PAPER EXECUTOR          |
-          |                                |                |
-          |                         TRADE MANAGER           |
-          |                                |                |
-          +------------ WEBSOCKETS -------+----------------+
-```
-
-### Architectural principles
-
-1. Separation of concerns.
-2. Independent and reusable modules.
-3. Asynchronous processing.
-4. Event-driven communication.
-5. Centralised configuration.
-6. Persistent database storage.
-7. Independent risk validation.
-8. Testable AI components.
-9. Explainable trading decisions.
-10. Fault tolerance and error handling.
-
----
-
-# 9. Technology Stack
-
-| Layer | Technology | Responsibility |
+| Layer | Location | Responsibility |
 |---|---|---|
-| Programming | Python | Main application language |
-| Backend | FastAPI | Backend API |
-| Frontend | React | User interface |
-| Database | PostgreSQL | Persistent storage |
-| ORM | SQLAlchemy | Database interaction |
-| Data processing | Pandas | Market data processing |
-| Numerical computing | NumPy | Mathematical calculations |
-| Machine learning | Scikit-learn | Predictive models |
-| Advanced ML | PyTorch | Deep learning experiments |
-| Technical analysis | pandas-ta | Indicator calculations |
-| Real-time communication | WebSockets | Live updates |
-| Asynchronous processing | asyncio | Concurrent operations |
-| Background tasks | Celery | Background processing |
-| Message broker/cache | Redis | Event distribution and caching |
-| Visualisation | Plotly | Financial charts |
-| Testing | Pytest | Automated testing |
-| Environment management | python-dotenv | Environment configuration |
-| Version control | Git | Source code management |
+| Domain models | `app/domain/` | Pure Pydantic/Decimal types (market, risk, execution, events). No internal dependencies. |
+| Core | `app/core/` | Config, logging, clock, crypto (Ed25519), in-process event bus |
+| Market data | `app/market_data/` | MT5 feed client, historical replay feed, candle builder, tick validator, DST-safe sessions, economic calendar |
+| Analysis | `app/analysis/` | Indicators (RSI, MACD, EMA/SMA, Bollinger, ATR), trend, volatility, support/resistance, market conditions |
+| ML | `app/ml/` | Feature extraction, forward-return labeling, pure-NumPy softmax classifier, scaler, trainer, chronological validation, drift monitor, SHA-256-verified model registry |
+| Agents | `app/agents/` | Technical, ML and fundamental agents; LLM gateway with budget and circuit breaker (**disabled by default**); template explainer |
+| Strategies | `app/strategies/` | Hybrid decision engine, proposal generator, SL/TP geometry, independent evaluator |
+| Risk | `app/risk/` | Deterministic risk engine, `ROUND_FLOOR` Decimal position sizing, versioned policy loader, 4-state kill switch |
+| Execution | `app/execution/` | Order manager, HITL approvals, cost model, paper simulator, MT5 demo adapter, position monitor, trade reports |
+| Portfolio | `app/portfolio/` | Balance, equity, exposure, drawdown anchors |
+| Monitoring | `app/monitoring/` | Watchdogs, clock-drift watchdog, broker reconciliation, alerts |
+| Persistence | `app/db/`, `alembic/` | SQLAlchemy async models, repositories, hash-chained audit log, migrations |
+| API | `app/api/` | FastAPI app factory, auth (sessions, CSRF, OTP, RBAC), REST routes under `/api/v1`, dashboard WebSocket |
+| Backtesting | `app/backtesting/` | Replay-based backtest runner |
+| MT5 gateway | `services/mt5_gateway/` | **Separate Windows process** — the only code that imports `MetaTrader5`. Demo-account guard, replay ledger, reconciler. |
+| Frontend | `frontend/` | React + TypeScript + Vite dashboard |
+
+### Enforced boundaries (import-linter)
+
+1. Domain has no internal app dependencies.
+2. Risk engine never imports API, strategies, agents, execution or MetaTrader5.
+3. API never imports MetaTrader5.
+4. Analysis and market data never import MetaTrader5 or API.
+5. ML, strategies and agents never import execution, API, gateway or MetaTrader5.
+6. Execution never imports MetaTrader5 directly (it talks to the gateway over loopback IPC).
+
+Further design detail: [docs/architecture/mission_001_architecture.md](docs/architecture/mission_001_architecture.md) and [docs/adr/](docs/adr/).
 
 ---
 
-# 10. Project Folder Structure
+## 3. Safety model
 
-The project will use a modular folder structure.
-
-```text
-AI_FOREX/
-│
-├── app/
-│   │
-│   ├── main.py
-│   │
-│   ├── api/
-│   │   ├── routes/
-│   │   │   ├── market.py
-│   │   │   ├── signals.py
-│   │   │   ├── trades.py
-│   │   │   ├── portfolio.py
-│   │   │   └── analytics.py
-│   │   │
-│   │   ├── websocket.py
-│   │   └── dependencies.py
-│   │
-│   ├── core/
-│   │   ├── config.py
-│   │   ├── logging.py
-│   │   └── events.py
-│   │
-│   ├── market_data/
-│   │   ├── collector.py
-│   │   ├── streaming.py
-│   │   ├── processor.py
-│   │   ├── historical.py
-│   │   └── providers/
-│   │
-│   ├── analysis/
-│   │   ├── indicators.py
-│   │   ├── trend_analysis.py
-│   │   ├── volatility.py
-│   │   └── market_conditions.py
-│   │
-│   ├── ml/
-│   │   ├── features.py
-│   │   ├── training.py
-│   │   ├── prediction.py
-│   │   ├── evaluation.py
-│   │   └── model_manager.py
-│   │
-│   ├── intelligence/
-│   │   ├── technical_agent.py
-│   │   ├── ml_agent.py
-│   │   └── decision_engine.py
-│   │
-│   ├── risk/
-│   │   ├── risk_manager.py
-│   │   ├── position_sizing.py
-│   │   └── exposure.py
-│   │
-│   ├── trading/
-│   │   ├── simulator.py
-│   │   ├── trade_manager.py
-│   │   ├── portfolio.py
-│   │   └── execution_models.py
-│   │
-│   ├── database/
-│   │   ├── connection.py
-│   │   ├── models.py
-│   │   └── repositories/
-│   │
-│   └── services/
-│       ├── market_service.py
-│       ├── trading_service.py
-│       └── analytics_service.py
-│
-├── frontend/
-│
-├── models/
-│   └── trained_models/
-│
-├── notebooks/
-│
-├── tests/
-│   ├── test_market_data.py
-│   ├── test_indicators.py
-│   ├── test_ml.py
-│   ├── test_risk.py
-│   └── test_trading.py
-│
-├── scripts/
-│
-├── requirements.txt
-├── .env.example
-├── .gitignore
-├── README.md
-└── LICENSE
-```
-
----
-
-# 11. Database Design
-
-PostgreSQL will be the primary database.
-
-The database will maintain historical information and system state.
-
-Initial database entities:
-
-| Table | Purpose |
+| Control | Implementation |
 |---|---|
-| market_prices | Stores market price records |
-| currency_pairs | Stores supported forex pairs |
-| market_indicators | Stores calculated technical indicators |
-| ml_predictions | Stores ML predictions |
-| trading_signals | Stores generated trading signals |
-| simulated_trades | Stores executed simulated trades |
-| open_positions | Stores currently active positions |
-| trade_history | Stores completed trades |
-| portfolios | Stores simulated account information |
-| risk_events | Stores risk-management decisions |
-| model_versions | Tracks trained ML models |
+| Execution modes | `paper_sim` and `demo_mt5` only; `live_trading_enabled = false` |
+| Demo-account enforcement | Gateway rejects any account whose trade mode is not DEMO (hardcoded, not configurable) and checks allow-listed servers/logins |
+| Risk approval | Risk engine signs a **single-use, 5-second Ed25519 token**; the gateway verifies it and records it in a replay ledger |
+| Human in the loop | Operator approval required; AI agents cannot authorise their own trades |
+| Kill switch | 4-state controller plus fail-closed OS sentinel file (`KILL_SWITCH_SENTINEL_PATH`); `scripts/kill_switch.py` CLI; dashboard emergency flatten |
+| Data quality | Stale, corrupted or out-of-order ticks are rejected; trading blocked during calendar blackout windows |
+| Failure handling | Execution timeouts map to `UNKNOWN_RECONCILING` with **no blind retries**; reconciliation mismatch locks trading out |
+| Credentials | Never hardcoded; MT5 credentials live only in `.env.mt5` read by the gateway process, never by FastAPI or agents |
+| API surface | No order-placement or risk-policy-edit endpoints on FastAPI; loopback binding by default |
+| Audit | SHA-256 hash-chained audit log; verify with `scripts/verify_audit_chain.py` |
+| Model integrity | Models stored as JSON with SHA-256 verification; no `pickle`/`joblib` anywhere |
 
-Database operations will be handled through SQLAlchemy repositories.
+### Risk policy (`config/risk_policy.yaml`)
 
-Database migrations will be managed using Alembic.
-
----
-
-# 12. API Design
-
-FastAPI will expose endpoints for the frontend and internal services.
-
-The following are planned API endpoints.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | /api/market/prices | Retrieve current prices |
-| GET | /api/market/history | Retrieve historical prices |
-| GET | /api/market/pairs | Retrieve supported pairs |
-| GET | /api/signals | Retrieve AI signals |
-| GET | /api/trades | Retrieve trade history |
-| GET | /api/trades/open | Retrieve open positions |
-| GET | /api/portfolio | Retrieve portfolio information |
-| GET | /api/analytics/performance | Retrieve performance statistics |
-| GET | /api/risk/status | Retrieve risk status |
-| WS | /ws/market | Receive market updates |
-| WS | /ws/dashboard | Receive dashboard updates |
-
-These endpoints describe the intended API design. They will be implemented progressively.
-
----
-
-# 13. Development Roadmap
-
-The project will be developed in phases.
-
-## Phase 1: Project Foundation
-
-- Create project structure.
-- Set up Python environment.
-- Configure FastAPI.
-- Configure PostgreSQL.
-- Establish application configuration.
-- Implement logging and error handling.
-
-## Phase 2: Forex Market Data Engine
-
-- Integrate a market data provider.
-- Collect historical forex prices.
-- Implement live price streaming.
-- Process incoming market updates.
-- Handle connection interruptions.
-- Store market data.
-
-## Phase 3: Technical Analysis Engine
-
-- Implement RSI.
-- Implement MACD.
-- Implement EMA and SMA.
-- Implement Bollinger Bands.
-- Implement ATR.
-- Develop trend analysis.
-- Develop volatility analysis.
-
-## Phase 4: Machine Learning Engine
-
-- Prepare historical datasets.
-- Perform feature engineering.
-- Develop training pipelines.
-- Train classification models.
-- Evaluate model performance.
-- Implement prediction services.
-- Track model versions.
-
-## Phase 5: Hybrid Intelligence Engine
-
-- Implement the technical analysis agent.
-- Implement the ML agent.
-- Develop the decision engine.
-- Combine analytical outputs.
-- Generate confidence estimates.
-- Produce explainable decisions.
-
-## Phase 6: Risk Management
-
-- Implement position sizing.
-- Establish simulated exposure limits.
-- Implement stop-loss validation.
-- Implement take-profit validation.
-- Develop drawdown monitoring.
-- Implement trade rejection rules.
-
-## Phase 7: Backtesting Engine
-
-- Develop historical simulation.
-- Simulate transaction costs.
-- Model spreads and slippage.
-- Evaluate trading strategies.
-- Calculate performance metrics.
-- Prevent look-ahead bias.
-
-## Phase 8: Paper-Trading Engine
-
-- Implement simulated order execution.
-- Create simulated positions.
-- Monitor active positions.
-- Implement position closing.
-- Calculate realised and unrealised P/L.
-- Maintain trade history.
-
-## Phase 9: Backend Integration
-
-- Integrate application services.
-- Implement REST APIs.
-- Implement WebSockets.
-- Connect database repositories.
-- Implement background processing.
-- Add automated tests.
-
-## Phase 10: Frontend Development
-
-- Develop dashboard layout.
-- Implement market watch.
-- Integrate candlestick charts.
-- Display AI predictions.
-- Display open positions.
-- Display trading history.
-- Display portfolio performance.
-- Integrate WebSocket updates.
-
-## Phase 11: Testing and Optimisation
-
-- Unit testing.
-- Integration testing.
-- ML model evaluation.
-- Backtesting validation.
-- Streaming performance testing.
-- Failure recovery testing.
-- Dashboard optimisation.
-
----
-
-# 14. Performance Evaluation
-
-The system will be evaluated using quantitative performance metrics.
-
-Important metrics include:
-
-| Metric | Purpose |
+| Limit | Default |
 |---|---|
-| Win Rate | Percentage of profitable completed trades |
-| Profit Factor | Gross profit divided by gross loss |
-| Maximum Drawdown | Largest peak-to-trough decline |
-| Sharpe Ratio | Risk-adjusted performance measure |
-| Average Profit | Average profit per winning trade |
-| Average Loss | Average loss per losing trade |
-| Total Return | Overall simulated account return |
-| Prediction Accuracy | Classification accuracy of the ML model |
+| Risk per trade | 0.5% of equity |
+| Max total open risk | 2.5% |
+| Max pair / currency / correlated-cluster exposure | 1.0% / 1.5% / 1.5% |
+| Max effective leverage | 5× |
+| Daily / weekly / max drawdown breakers | 2% / 4% / 8% |
+| Max open positions | 3 |
+| Minimum net reward:risk | 1.5 |
+| Stop-loss distance | 10–150 pips |
+| Order rate limits | 2/min, 6/hour, 12/day; 30-min cooldown after a stop-out |
 
-Prediction accuracy and trading profitability will be evaluated separately.
-
-A model that predicts market direction accurately does not necessarily produce a profitable trading strategy after transaction costs.
-
----
-
-# 15. Reliability and Security
-
-The platform will incorporate several engineering safeguards.
-
-- Secure environment-variable management.
-- No hardcoded credentials.
-- Input validation.
-- Database transaction management.
-- Structured logging.
-- WebSocket reconnection handling.
-- Duplicate-event protection.
-- Model version tracking.
-- Risk-policy enforcement.
-- Emergency simulation shutdown.
-- Automated testing.
-
-The paper-trading environment will remain isolated from real brokerage execution.
+> [!WARNING]
+> The policy is currently marked `approved_by_human: "PENDING_HUMAN_RATIFICATION"`. It must be reviewed and ratified by the operator.
 
 ---
 
-# 16. Installation and Setup
+## 4. Technology stack
 
-### Requirements
-
-- Python 3.11 or later.
-- Node.js.
-- PostgreSQL.
-- Git.
-- Visual Studio Code or another IDE.
-
-### Step 1: Clone the project
-
-```bash
-git clone <repository-url>
-
-cd AI_FOREX
-```
-
-### Step 2: Create a virtual environment
-
-```bash
-python -m venv venv
-```
-
-Activate on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-### Step 3: Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### Step 4: Configure environment variables
-
-Create a `.env` file.
-
-```env
-APP_NAME=AI_FOREX
-APP_ENV=development
-DEBUG=True
-
-DATABASE_URL=postgresql://username:password@localhost:5432/ai_forex
-
-TRADING_MODE=paper
-
-DEFAULT_CURRENCY_PAIR=EURUSD
-
-LOG_LEVEL=INFO
-```
-
-Replace the database credentials with your local PostgreSQL configuration.
-
-### Step 5: Start the backend
-
-```bash
-uvicorn app.main:app --reload
-```
-
-The backend will be accessible locally at:
-
-```text
-http://127.0.0.1:8000
-```
-
-FastAPI documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### Step 6: Start the frontend
-
-Once the React application has been created:
-
-```bash
-cd frontend
-
-npm install
-
-npm run dev
-```
+| Area | Technology |
+|---|---|
+| Language | Python 3.12+ |
+| Numerics / data | NumPy, pandas, `Decimal` for all money math |
+| ML | Pure-NumPy softmax classifier (no scikit-learn/PyTorch dependency) |
+| Backend | FastAPI, Uvicorn, Pydantic v2, pydantic-settings |
+| Database | PostgreSQL 16, SQLAlchemy 2 (async, asyncpg), Alembic |
+| Crypto | `cryptography` (Ed25519 signing, hashing) |
+| Broker | MetaTrader 5 Python package (gateway only, Windows) |
+| Frontend | React, TypeScript, Vite, Vitest |
+| Quality | pytest, ruff, mypy, import-linter, bandit, pip-audit, gitleaks (CI) |
 
 ---
 
-# 17. Future Improvements
+## 5. Getting started (Windows)
 
-Potential future development areas include:
+### Prerequisites
+- Python 3.12+ and Node.js
+- PostgreSQL 16 (optional — the API falls back to an in-memory auth store)
+- MetaTrader 5 terminal logged into a **demo** account (only for `demo_mt5`)
 
-- Advanced time-series forecasting.
-- Deep learning architectures.
-- Reinforcement learning research in simulation.
-- Multiple timeframe analysis.
-- Advanced market-regime detection.
-- Economic calendar integration.
-- Financial news sentiment analysis.
-- Improved model explainability.
-- Distributed market data processing.
-- Advanced portfolio analytics.
-
-These improvements will be introduced only after the foundational system has been tested.
-
----
-
-# 18. Project Scope and Limitations
-
-AI Forex is an educational and software engineering project focused on automated market analysis, machine learning, quantitative research and simulated trading.
-
-The project does not guarantee profitable predictions or trading results.
-
-Forex markets are volatile, and historical performance does not guarantee future results.
-
-The system will initially operate using historical and live market data with simulated execution. It will not place real-money orders.
-
----
-
-# 19. Project Vision
-
-The long-term vision is to develop a sophisticated, modular AI-powered forex research and trading simulation platform capable of continuously analysing financial markets, learning from historical market behaviour, evaluating trading opportunities and managing simulated portfolios.
-
-The system will bring together:
-
-- Artificial intelligence.
-- Machine learning.
-- Quantitative analysis.
-- Financial data engineering.
-- Backend engineering.
-- Real-time communication.
-- Database management.
-- Frontend development.
-
-The result will be a complete end-to-end software engineering project demonstrating how intelligent financial analysis systems can be designed, implemented, tested and evaluated.
-
----
-
-**Project Name:** AI Forex  
-**Category:** Artificial Intelligence / FinTech / Algorithmic Trading Research  
-**Primary Language:** Python  
-**Architecture:** Modular Event-Driven Architecture  
-**Status:** Initial Development  
-**Execution Environment:** Paper Trading
-
-*Building intelligent financial software through data, machine learning and engineering.*
----
-
-## Quick Start (analysis modules)
+### 5.1 Install
 
 ```powershell
-./build.ps1   # install deps, run tests, run demo
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+cd frontend; npm install; cd ..
+Copy-Item .env.example .env   # then edit local values
 ```
 
+Optional database setup:
+
+```powershell
+.\.venv\Scripts\alembic upgrade head
+```
+
+### 5.2 Run the dashboard (paper mode)
+
+```powershell
+.\scripts\start_local_dashboard.ps1
+```
+
+You will be prompted for a temporary local operator password (not saved to disk). Then open:
+
+- Landing page: http://127.0.0.1:5173/
+- Dashboard: http://127.0.0.1:5173/overview
+- API docs: http://127.0.0.1:8000/docs
+
+### 5.3 Run with the MT5 demo gateway
+
+```powershell
+# one-time: demo gateway deps and config
+.\.venv\Scripts\python.exe -m pip install -r requirements-mt5.txt
+Copy-Item .env.mt5.example .env.mt5          # fill in DEMO server + login
+.\.venv\Scripts\python.exe -m scripts.provision_mt5_ipc_keys   # creates .env.risk.local
+
+# shell 1: gateway (127.0.0.1:8787)
+.\.venv\Scripts\python.exe -m scripts.run_mt5_gateway
+
+# shell 2: dashboard
+.\scripts\start_local_dashboard.ps1 -EnableMt5Feed            # demo market data only
+.\scripts\start_local_dashboard.ps1 -EnableMt5DemoExecution   # demo data + demo order execution
+```
+
+Other switch: `-EnableCalendarFeed` enables only the live economic-calendar feed.
+
+> [!CAUTION]
+> Never commit `.env`, `.env.mt5` or `.env.risk.local`, and never point the gateway at a real-money account (it will refuse).
+
+### 5.4 Useful scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/run_demo_trade_50.py` | End-to-end \$50-risk paper trade through every stage |
+| `scripts/run_mt5_demo_trade_50.py` | Same flow against the MT5 demo gateway |
+| `scripts/train_demo_model.py` / `train_mt5_demo_model.py` | Train classifier on synthetic / MT5 demo history |
+| `scripts/kill_switch.py` | Out-of-band kill switch: `--trip` writes the OS sentinel lockfile, `--status` checks it (re-arming requires the operator's explicit `"RE-ARM DEMO TRADING"` confirmation) |
+| `scripts/verify_audit_chain.py` | Verify audit log hash chain integrity |
+| `examples/demo.py` | Analysis module demo |
+
+---
+
+## 6. Testing and quality gates
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m ruff check app services tests scripts
+.\.venv\Scripts\python.exe -m mypy app services
+.\.venv\Scripts\lint-imports
+.\.venv\Scripts\python.exe -m bandit -r app services -ll -q
+cd frontend; npm test -- --run; npm run build
+```
+
+Test suites: `tests/unit`, `integration`, `contract`, `property`, `chaos`, `security`, `analysis`, `ml`, `api`, `backtest`, plus Vitest suites in `frontend/src/__tests__`. CI (`.github/workflows/ci.yml`) also runs gitleaks, pip-audit and an 85% branch-coverage gate.
+
+The last recorded full verification is in [docs/testing/full_app_verification.md](docs/testing/full_app_verification.md). Re-run the gates after changes rather than relying on recorded results.
+
+---
+
+## 7. Documentation
+
+- Architecture: [docs/architecture/](docs/architecture/), [docs/adr/](docs/adr/)
+- Modules: [docs/modules/](docs/modules/) (analysis, AI engine, demo execution)
+- Frontend: [docs/frontend/](docs/frontend/)
+- First trade report: [first trade report.md](first%20trade%20report.md) (paper trade, synthetic data)
+- Agent rules: [AGENTS.md](AGENTS.md), agent roles in `.agents/agents/`
+
+---
+
+## 8. Known gaps and open risks
+
+- Risk policy not yet ratified by a human operator.
+- ML models (v2.0.0 for EURUSD, GBPUSD, USDJPY) need cost-inclusive, out-of-sample backtest evidence before their signals are trusted.
+- Runtime LLM agents are disabled (`RUNTIME_LLM_ENABLED=false`); their governance must be reviewed before enabling.
+- No criteria yet defined for moving beyond demo trading.
+- Event bus is in-process (`EVENT_BUS_BACKEND=memory`); no distributed deployment yet.
+
+---
+
+## 9. Disclaimer
+
+This is an engineering and research project. It does not guarantee profitable results. Forex trading is high risk, and past or simulated performance does not predict future results.
