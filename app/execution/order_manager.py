@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol
+from app.db.trading_repo import TradingRepository
 from app.domain.enums import OrderStatus, Side
 from app.domain.execution import OrderDTO, OrderFill, OrderRequest
 from app.domain.market import InstrumentDTO
@@ -24,11 +25,15 @@ class OrderManager:
         *,
         adapter: ExecutionAdapter,
         portfolio_manager: PortfolioManager,
-        audit_log: InMemoryAuditLog | None = None,
+        audit_log: AuditLogProtocol | None = None,
+        trading_repo: TradingRepository | None = None,
+        broker_account_id: str | None = None,
     ) -> None:
         self._adapter = adapter
         self._pm = portfolio_manager
         self._audit = audit_log
+        self._repo = trading_repo
+        self._broker_account_id = broker_account_id or adapter.execution_mode.value.upper()
         self._orders: list[OrderDTO] = []
 
     @property
@@ -93,6 +98,18 @@ class OrderManager:
             )
             self._pm.open_position(position)
 
+        if self._repo is not None:
+            self._repo.record_order(
+                order,
+                risk_decision_id=decision.decision_id,
+                broker_account_id=self._broker_account_id,
+            )
+            if fill is not None:
+                self._repo.record_fill(fill)
+            if position is not None:
+                self._repo.record_position(position, opening_order_id=order.order_id)
+            self._repo.record_portfolio_snapshot(self._pm.snapshot(now_utc=now))
+
         if self._audit is not None:
             self._audit.append(
                 actor_zone="ZONE_3_EXECUTION",
@@ -153,6 +170,18 @@ class OrderManager:
             close_reason=reason,
             closed_at_utc=now,
         )
+        if self._repo is not None:
+            closed_pos = pos.model_copy(
+                update={
+                    "remaining_lot": Decimal("0"),
+                    "unrealized_pnl": Decimal("0"),
+                    "realized_pnl": trade.net_pnl,
+                    "status": "CLOSED",
+                    "close_reason": reason,
+                }
+            )
+            self._repo.record_position(closed_pos)
+            self._repo.record_portfolio_snapshot(self._pm.snapshot(now_utc=now))
         if self._audit is not None:
             self._audit.append(
                 actor_zone="ZONE_3_EXECUTION",
