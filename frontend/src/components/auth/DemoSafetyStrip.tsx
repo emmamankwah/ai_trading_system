@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
+import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 
 interface DemoSafetyStripProps {
   rightLabel?: string;
@@ -11,25 +12,28 @@ export function DemoSafetyStrip({
   showHomeLink = true,
 }: DemoSafetyStripProps) {
   return (
-    <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-[#2A3444] bg-[#1A2230]/95 px-4 backdrop-blur">
+    <header className="sticky top-0 z-40 flex h-12 w-full items-center justify-between gap-3 border-b border-hairline bg-surface-2/95 px-4 backdrop-blur">
       <div className="flex items-center gap-3">
-        <span className="inline-flex items-center gap-1.5 rounded bg-[#F2C94C] px-2.5 py-1 text-xs font-extrabold tracking-wide text-[#1A1300]">
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded border border-gov-warning/55 bg-gov-warning/12 px-2.5 py-1 text-xs font-bold tracking-wide whitespace-nowrap text-gov-warning">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           DEMO MODE ONLY — NO REAL MONEY
         </span>
         {showHomeLink && (
           <Link
             to="/"
-            className="hidden text-xs font-medium text-[#9AA7B4] transition-colors hover:text-[#E6EDF3] sm:inline"
+            className="hidden text-xs font-medium text-fg-secondary transition-colors hover:text-fg-primary sm:inline"
           >
             Platform Home
           </Link>
         )}
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-[#9AA7B4]">
-        <ShieldCheck className="h-3.5 w-3.5 text-[#3FB950]" aria-hidden="true" />
-        <span className="hidden sm:inline">{rightLabel}</span>
+      <div className="flex items-center gap-3 text-xs text-fg-secondary">
+        <div className="hidden items-center gap-1.5 sm:flex">
+          <ShieldCheck className="h-3.5 w-3.5 text-gov-positive" aria-hidden="true" />
+          <span>{rightLabel}</span>
+        </div>
+        <ThemeSwitcher />
       </div>
     </header>
   );
