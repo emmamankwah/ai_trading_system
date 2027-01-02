@@ -18,10 +18,10 @@ export function SignalPipelineStepper({ activeStage = 0 }: { activeStage?: numbe
             key={label}
             className={`rounded border px-2 py-1 font-medium ${
               done
-                ? 'border-[#2EA043]/40 bg-[#2EA043]/15 text-[#56D364]'
+                ? 'border-gov-positive/45 bg-gov-positive/12 text-gov-positive'
                 : active
-                  ? 'border-[#58A6FF]/50 bg-[#58A6FF]/15 text-[#58A6FF]'
-                  : 'border-[#2A3444] bg-[#0B0F14] text-[#9AA7B4]'
+                  ? 'border-accent-sky/50 bg-accent-sky/12 text-accent-sky'
+                  : 'border-hairline bg-canvas text-fg-secondary'
             }`}
           >
             {label}
