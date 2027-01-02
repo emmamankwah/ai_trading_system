@@ -89,53 +89,53 @@ export function KillSwitchTripDialog({
       <AlertDialog.Root open={open} onOpenChange={onOpenChange}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="fixed inset-0 z-50 bg-black/75" />
-          <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-md border border-[#F85149]/50 bg-[#121821] p-6 shadow-2xl">
-            <div className="flex items-center gap-2 text-[#F85149]">
+          <AlertDialog.Content className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-md border border-gov-negative/55 bg-surface-1 p-6 shadow-2xl">
+            <div className="flex items-center gap-2 text-gov-negative">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
-              <AlertDialog.Title className="text-base font-semibold text-[#E6EDF3]">
+              <AlertDialog.Title className="text-base font-semibold text-fg-primary">
                 Emergency Kill Switch — Halt Demo Trading
               </AlertDialog.Title>
             </div>
-            <AlertDialog.Description className="mt-2 text-xs text-[#9AA7B4]">
+            <AlertDialog.Description className="mt-2 text-xs text-fg-secondary">
               Current state:{' '}
-              <span className="font-mono-num font-semibold text-[#E6EDF3]">
+              <span className="font-mono-num font-semibold text-fg-primary">
                 {currentState?.state ?? 'UNKNOWN'}
               </span>{' '}
               · Open demo positions:{' '}
-              <span className="font-mono-num font-semibold text-[#E6EDF3]">
+              <span className="font-mono-num font-semibold text-fg-primary">
                 {openPositionsCount}
               </span>
             </AlertDialog.Description>
 
-            <div className="mt-4 rounded border border-[#D29922]/40 bg-[#D29922]/10 p-3 text-xs text-[#E6EDF3]">
+            <div className="mt-4 rounded border border-gov-warning/45 bg-gov-warning/12 p-3 text-xs text-fg-primary">
               All pending entry orders <strong>WILL be cancelled</strong> and new orders blocked
               immediately.
             </div>
 
-            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded border border-[#2A3444] bg-[#1A2230] p-3 text-sm">
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded border border-hairline bg-surface-2 p-3 text-sm">
               <input
                 type="checkbox"
                 checked={flatten}
                 onChange={(e) => setFlatten(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[#B62324]"
+                className="mt-0.5 h-4 w-4 accent-kill-bg"
               />
               <div>
-                <div className="font-medium text-[#E6EDF3]">
+                <div className="font-medium text-fg-primary">
                   Also flatten all open demo positions (EMERGENCY_FLATTEN)
                 </div>
-                <div className="text-xs text-[#9AA7B4]">
+                <div className="text-xs text-fg-secondary">
                   Unchecked by default: leaves existing positions protected by broker SL/TP.
                 </div>
               </div>
             </label>
 
             <div className="mt-4 space-y-2">
-              <label className="block text-xs font-medium text-[#9AA7B4]">
+              <label className="block text-xs font-medium text-fg-secondary">
                 Reason
                 <select
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="mt-1 w-full rounded border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3]"
+                  className="mt-1 w-full rounded border border-hairline bg-canvas px-3 py-2 text-sm text-fg-primary"
                 >
                   {PRESET_REASONS.map((r) => (
                     <option key={r} value={r}>
