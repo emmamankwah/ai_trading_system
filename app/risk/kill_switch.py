@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.logging import get_logger
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol
 from app.domain.enums import KillSwitchState
 from app.domain.events import InvalidTransitionError, SafetyInvariantError
 from app.domain.risk import (
@@ -59,7 +59,7 @@ class KillSwitchController:
         self,
         *,
         sentinel_path: Path,
-        audit_log: InMemoryAuditLog,
+        audit_log: AuditLogProtocol,
         initial_state: KillSwitchState = KillSwitchState.LOCKED_OUT,
         preflight_provider: Callable[[], PreflightContext] | None = None,
     ) -> None:
