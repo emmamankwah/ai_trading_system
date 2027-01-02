@@ -24,7 +24,7 @@ function computeBiasPercent(analysis?: TechnicalAnalysisView): {
   colorClass: string;
 } {
   if (!analysis || analysis.status !== 'ok') {
-    return { pct: 50, label: 'INSUFFICIENT DATA', colorClass: 'text-[#7D8A99]' };
+    return { pct: 50, label: 'INSUFFICIENT DATA', colorClass: 'text-fg-muted' };
   }
   const t = (analysis.trend ?? '').toLowerCase();
   const s = (analysis.trend_strength ?? '').toLowerCase();
@@ -37,7 +37,7 @@ function computeBiasPercent(analysis?: TechnicalAnalysisView): {
     return {
       pct: Math.round(Math.min(96, base * 0.7 + ratio * 100 * 0.3)),
       label: s.includes('strong') ? 'STRONG BULLISH' : 'BULLISH BIAS',
-      colorClass: 'text-[#26A69A]',
+      colorClass: 'text-market-bull',
     };
   }
   if (t.includes('bear') || t.includes('down')) {
@@ -45,13 +45,13 @@ function computeBiasPercent(analysis?: TechnicalAnalysisView): {
     return {
       pct: Math.round(Math.max(4, base * 0.7 + ratio * 100 * 0.3)),
       label: s.includes('strong') ? 'STRONG BEARISH' : 'BEARISH BIAS',
-      colorClass: 'text-[#EF5350]',
+      colorClass: 'text-market-bear',
     };
   }
   return {
     pct: Math.round(40 + ratio * 20),
     label: 'NEUTRAL / SIDEWAYS',
-    colorClass: 'text-[#D29922]',
+    colorClass: 'text-gov-warning',
   };
 }
 
@@ -66,37 +66,50 @@ export function TechnicalDeskRail({
   liveTick,
   analysis,
   session,
+  onClose,
 }: Props) {
   const bias = computeBiasPercent(analysis);
   const zones = analysis?.sr_zones ?? [];
 
   return (
-    <aside className="flex h-full w-full shrink-0 flex-col border-l border-[#2A3444] bg-[#0E141C] xl:w-72">
-      <div className="flex h-9 items-center justify-between border-b border-[#2A3444] px-3">
-        <span className="text-[11px] font-semibold tracking-wider text-[#9AA7B4]">
+    <aside className="flex h-full w-full shrink-0 flex-col border-l border-hairline bg-surface-1 xl:w-72">
+      <div className="flex h-9 shrink-0 items-center justify-between border-b border-hairline px-3">
+        <span className="text-[11px] font-semibold tracking-wider text-fg-secondary">
           TECHNICAL DESK
         </span>
-        <span className="font-mono-num text-[10px] text-[#58A6FF]">
-          {symbol} · {timeframe}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-mono-num text-[11px] text-accent-sky">
+            {symbol} · {timeframe}
+          </span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close technical desk"
+              className="rounded p-0.5 text-fg-secondary hover:bg-surface-2 hover:text-fg-primary"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 divide-y divide-[#1D2633] overflow-y-auto text-xs">
+      <div className="flex-1 divide-y divide-hairline/70 overflow-y-auto text-xs">
         {/* Market Bias Gauge */}
         <div className="p-3">
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#7D8A99]">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
               Market Bias
             </span>
-            <span className={`text-[10px] font-bold ${bias.colorClass}`}>{bias.label}</span>
+            <span className={`text-[11px] font-bold ${bias.colorClass}`}>{bias.label}</span>
           </div>
-          <div className="relative h-2 w-full overflow-hidden rounded-full bg-gradient-to-r from-[#EF5350]/60 via-[#D29922]/50 to-[#26A69A]/60">
+          <div className="relative h-2 w-full overflow-hidden rounded-full bg-gradient-to-r from-market-bear/60 via-gov-warning/50 to-market-bull/60">
             <div
-              className="absolute top-0 h-full w-1 rounded bg-white shadow"
+              className="absolute top-0 h-full w-1 rounded bg-fg-primary shadow"
               style={{ left: `calc(${bias.pct}% - 2px)` }}
             />
           </div>
-          <div className="mt-1 flex justify-between text-[9px] text-[#7D8A99]">
+          <div className="mt-1 flex justify-between text-[11px] text-fg-muted">
             <span>BEAR</span>
             <span>NEUTRAL</span>
             <span>BULL</span>
@@ -110,7 +123,7 @@ export function TechnicalDeskRail({
               <RegimeCell label="Condition" value={analysis.market_condition ?? '—'} />
             </div>
           ) : (
-            <p className="mt-2 text-[11px] text-[#7D8A99]">
+            <p className="mt-2 text-[11px] text-fg-muted">
               {analysis
                 ? `Need ${analysis.bars_required} bars (${analysis.bars_available} loaded)`
                 : 'Awaiting completed bars...'}
@@ -121,20 +134,31 @@ export function TechnicalDeskRail({
         {/* Deterministic Checklist */}
         {analysis && analysis.status === 'ok' && (
           <div className="p-3">
-            <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[#7D8A99]">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
               Technical Checklist
             </div>
             <ul className="space-y-1.5">
               {(analysis.checklist ?? []).map((item) => (
                 <li key={item.key} className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="truncate text-[#C9D4DF]">{item.label}</span>
-                  {item.passed === true ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-[#26A69A]" />
-                  ) : item.passed === false ? (
-                    <X className="h-3.5 w-3.5 shrink-0 text-[#EF5350]" />
-                  ) : (
-                    <Minus className="h-3.5 w-3.5 shrink-0 text-[#7D8A99]" />
-                  )}
+                  <span className="truncate text-fg-secondary">{item.label}</span>
+                  <span className="inline-flex shrink-0 items-center">
+                    {item.passed === true ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-gov-positive" aria-hidden="true" />
+                        <span className="sr-only">Passed</span>
+                      </>
+                    ) : item.passed === false ? (
+                      <>
+                        <X className="h-3.5 w-3.5 text-gov-negative" aria-hidden="true" />
+                        <span className="sr-only">Failed</span>
+                      </>
+                    ) : (
+                      <>
+                        <Minus className="h-3.5 w-3.5 text-fg-muted" aria-hidden="true" />
+                        <span className="sr-only">Not applicable</span>
+                      </>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -143,11 +167,11 @@ export function TechnicalDeskRail({
 
         {/* Key S/R Levels with pip distance from live Bid */}
         <div className="p-3">
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[#7D8A99]">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
             Key S/R Levels
           </div>
           {zones.length === 0 ? (
-            <p className="text-[11px] text-[#7D8A99]">No confirmed S/R zones yet</p>
+            <p className="text-[11px] text-fg-muted">No confirmed S/R zones yet</p>
           ) : (
             <div className="space-y-1.5">
               {zones.slice(0, 6).map((z, idx) => {
@@ -158,24 +182,24 @@ export function TechnicalDeskRail({
                 return (
                   <div
                     key={`${z.zone_type}-${z.zone_low}-${idx}`}
-                    className="rounded border border-[#1D2633] bg-[#0B0F14] px-2 py-1.5"
+                    className="rounded border border-hairline bg-canvas px-2 py-1.5"
                   >
                     <div className="flex items-center justify-between text-[11px]">
                       <span
                         className={`font-semibold uppercase ${
-                          isSupport ? 'text-[#26A69A]' : 'text-[#EF5350]'
+                          isSupport ? 'text-market-bull' : 'text-market-bear'
                         }`}
                       >
                         {isSupport ? 'S' : 'R'} · {z.touches}x
                       </span>
-                      <span className="font-mono-num text-[#E6EDF3]">{midStr}</span>
-                      <span className="font-mono-num text-[10px] text-[#9AA7B4]">
+                      <span className="font-mono-num text-fg-primary">{midStr}</span>
+                      <span className="font-mono-num text-[11px] text-fg-secondary">
                         {dist === '—' ? '—' : `${dist}p`}
                       </span>
                     </div>
-                    <div className="mt-1 h-1 w-full overflow-hidden rounded bg-[#1A2230]">
+                    <div className="mt-1 h-1 w-full overflow-hidden rounded bg-surface-2">
                       <div
-                        className={`h-full ${isSupport ? 'bg-[#26A69A]/70' : 'bg-[#EF5350]/70'}`}
+                        className={`h-full ${isSupport ? 'bg-market-bull/75' : 'bg-market-bear/75'}`}
                         style={{ width: `${Math.min(100, Math.round(z.strength * 100))}%` }}
                       />
                     </div>
@@ -188,7 +212,7 @@ export function TechnicalDeskRail({
 
         {/* Session & Blackout Status */}
         <div className="p-3">
-          <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#7D8A99]">
+          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
             Session &amp; Blackout
           </div>
           {session ? (
@@ -198,34 +222,34 @@ export function TechnicalDeskRail({
                   session.active_sessions.map((s) => (
                     <span
                       key={s}
-                      className="rounded bg-[#1A2230] px-1.5 py-0.5 text-[10px] font-medium text-[#58A6FF]"
+                      className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-accent-sky"
                     >
                       {s}
                     </span>
                   ))
                 ) : (
-                  <span className="text-[#7D8A99]">Off-hours</span>
+                  <span className="text-fg-muted">Off-hours</span>
                 )}
-                <span className="rounded bg-[#1D2633] px-1.5 py-0.5 font-mono-num text-[10px] text-[#9AA7B4]">
+                <span className="rounded bg-canvas px-1.5 py-0.5 font-mono-num text-[11px] text-fg-secondary">
                   {session.stale_regime}
                 </span>
               </div>
               {session.active_blackout ? (
-                <div className="rounded border border-[#D29922]/50 bg-[#D29922]/15 px-2 py-1 text-[10px] text-[#D29922]">
+                <div className="rounded border border-gov-warning/55 bg-gov-warning/12 px-2 py-1 text-[11px] text-gov-warning">
                   {session.active_blackout.label} (until{' '}
                   {formatUtcTime(session.active_blackout.ends_at_utc)} UTC)
                 </div>
               ) : session.next_blackout ? (
-                <div className="text-[10px] text-[#9AA7B4]">
+                <div className="text-[11px] text-fg-secondary">
                   Next: {session.next_blackout.label} at{' '}
                   {formatUtcShort(session.next_blackout.starts_at_utc)} UTC
                 </div>
               ) : (
-                <div className="text-[10px] text-[#26A69A]">No active blackout</div>
+                <div className="text-[11px] text-gov-positive">No active blackout</div>
               )}
             </div>
           ) : (
-            <p className="text-[11px] text-[#7D8A99]">Loading session...</p>
+            <p className="text-[11px] text-fg-muted">Loading session...</p>
           )}
         </div>
       </div>
@@ -235,9 +259,9 @@ export function TechnicalDeskRail({
 
 function RegimeCell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded border border-[#1D2633] bg-[#0B0F14] px-2 py-1">
-      <div className="text-[9px] uppercase text-[#7D8A99]">{label}</div>
-      <div className="truncate font-semibold text-[#E6EDF3]">{value}</div>
+    <div className="rounded border border-hairline bg-canvas px-2 py-1">
+      <div className="text-[11px] uppercase text-fg-muted">{label}</div>
+      <div className="truncate font-semibold text-fg-primary">{value}</div>
     </div>
   );
 }
