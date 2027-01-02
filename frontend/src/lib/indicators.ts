@@ -166,6 +166,7 @@ export function computeMacdSeries(
   fast = 12,
   slow = 26,
   signalPeriod = 9,
+  histColors?: { up: string; down: string },
 ): { macd: TimeValuePoint[]; signal: TimeValuePoint[]; histogram: HistogramPoint[] } {
   const macdLine: TimeValuePoint[] = [];
   const signalLine: TimeValuePoint[] = [];
@@ -207,7 +208,10 @@ export function computeMacdSeries(
         histogram.push({
           time: bar.time,
           value: h,
-          color: h >= 0 ? 'rgba(63, 185, 80, 0.7)' : 'rgba(248, 81, 73, 0.7)',
+          color:
+            h >= 0
+              ? (histColors?.up ?? 'rgba(38, 166, 154, 0.7)')
+              : (histColors?.down ?? 'rgba(239, 83, 80, 0.7)'),
         });
       }
     }
