@@ -56,6 +56,7 @@ export function MarketsPage() {
   const [tf, setTf] = useState<Timeframe>('M15');
   const [splitMtf, setSplitMtf] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  const [deskDrawerOpen, setDeskDrawerOpen] = useState(false);
   const [indicators, setIndicators] = useState<IndicatorConfig>(DEFAULT_INDICATORS);
 
   const secondaryTf = higherTimeframe(tf);
@@ -75,7 +76,7 @@ export function MarketsPage() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-3rem)] flex-col bg-[#0B0F14] lg:flex-row">
+    <div className="flex min-h-[calc(100vh-3rem)] flex-col bg-canvas lg:h-[calc(100vh-3rem)] lg:flex-row lg:overflow-hidden">
       {!zenMode && (
         <div className="w-full shrink-0 lg:w-64">
           <MarketWatchRail
@@ -85,46 +86,50 @@ export function MarketsPage() {
             selectedSymbol={selectedSymbol}
             onSelectSymbol={setSelectedSymbol}
             wsOpen={marketWsOpen}
+            isLoading={pairs.isLoading}
+            error={pairs.error}
+            onRetry={() => void pairs.refetch()}
           />
         </div>
       )}
 
       {/* Center Chart + Bottom Terminal Drawer */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Compact Terminal Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A3444] bg-[#0E141C] px-3 py-1.5">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-bold tracking-tight text-[#E6EDF3]">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-1 px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-bold tracking-tight text-fg-primary">
               {activeInst?.display_symbol ?? selectedSymbol}
             </span>
             {bidParts && askParts && (
               <div className="hidden items-center gap-2 font-mono-num text-xs sm:flex">
-                <span className="text-[#26A69A]">
+                <span className="text-market-bull">
                   {bidParts.big}
                   <strong className="text-sm">{bidParts.pips}</strong>
-                  <sup className="text-[10px]">{bidParts.pipette}</sup>
+                  {bidParts.pipette && <sup className="text-[11px]">{bidParts.pipette}</sup>}
                 </span>
-                <span className="text-[#3B4859]">/</span>
-                <span className="text-[#EF5350]">
+                <span className="text-border-strong">/</span>
+                <span className="text-market-bear">
                   {askParts.big}
                   <strong className="text-sm">{askParts.pips}</strong>
-                  <sup className="text-[10px]">{askParts.pipette}</sup>
+                  {askParts.pipette && <sup className="text-[11px]">{askParts.pipette}</sup>}
                 </span>
-                <span className="rounded bg-[#1D2633] px-1.5 py-0.5 text-[10px] text-[#9AA7B4]">
+                <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-secondary">
                   {activeLiveTick?.spread_pips ?? '—'}p
                 </span>
               </div>
             )}
-            <div className="flex gap-0.5">
+            <div className="flex gap-0.5" role="group" aria-label="Timeframe">
               {TIMEFRAMES.map((item) => (
                 <button
                   key={item}
                   type="button"
+                  aria-pressed={tf === item}
                   onClick={() => setTf(item)}
                   className={`rounded px-2 py-0.5 text-[11px] font-semibold transition-colors ${
                     tf === item
-                      ? 'bg-[#58A6FF] text-[#0B0F14]'
-                      : 'text-[#9AA7B4] hover:bg-[#1A2230] hover:text-[#E6EDF3]'
+                      ? 'bg-accent-primary text-on-primary'
+                      : 'text-fg-secondary hover:bg-surface-2 hover:text-fg-primary'
                   }`}
                 >
                   {item}
@@ -140,11 +145,12 @@ export function MarketsPage() {
                 <button
                   key={key}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => toggleIndicator(key)}
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                  className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold transition-colors ${
                     active
-                      ? 'border-[#58A6FF]/60 bg-[#58A6FF]/15 text-[#58A6FF]'
-                      : 'border-[#2A3444] bg-[#0B0F14] text-[#7D8A99] hover:text-[#E6EDF3]'
+                      ? 'border-accent-sky/55 bg-accent-sky/15 text-accent-sky'
+                      : 'border-hairline bg-canvas text-fg-muted hover:text-fg-primary'
                   }`}
                 >
                   {label}
@@ -152,40 +158,63 @@ export function MarketsPage() {
               );
             })}
 
-            <div className="mx-1 h-4 w-px bg-[#2A3444]" />
+            <div className="mx-1 h-4 w-px bg-hairline" aria-hidden="true" />
 
             <button
               type="button"
+              aria-pressed={splitMtf}
               onClick={() => setSplitMtf((v) => !v)}
               title="Toggle Split MTF View"
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
                 splitMtf
-                  ? 'border-[#58A6FF]/60 bg-[#58A6FF]/15 text-[#58A6FF]'
-                  : 'border-[#2A3444] bg-[#0B0F14] text-[#9AA7B4] hover:text-[#E6EDF3]'
+                  ? 'border-accent-sky/55 bg-accent-sky/15 text-accent-sky'
+                  : 'border-hairline bg-canvas text-fg-secondary hover:text-fg-primary'
               }`}
             >
-              <Columns2 className="h-3 w-3" />
+              <Columns2 className="h-3 w-3" aria-hidden="true" />
               Split
             </button>
 
             <button
               type="button"
+              aria-pressed={zenMode}
               onClick={() => setZenMode((v) => !v)}
               title={zenMode ? 'Exit Zen Mode' : 'Zen Fullscreen Chart'}
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${
                 zenMode
-                  ? 'border-[#58A6FF]/60 bg-[#58A6FF]/15 text-[#58A6FF]'
-                  : 'border-[#2A3444] bg-[#0B0F14] text-[#9AA7B4] hover:text-[#E6EDF3]'
+                  ? 'border-accent-sky/55 bg-accent-sky/15 text-accent-sky'
+                  : 'border-hairline bg-canvas text-fg-secondary hover:text-fg-primary'
               }`}
             >
-              {zenMode ? <Minimize2 className="h-3 w-3" /> : <Maximize2 className="h-3 w-3" />}
+              {zenMode ? (
+                <Minimize2 className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-3 w-3" aria-hidden="true" />
+              )}
               Zen
             </button>
+
+            {!zenMode && (
+              <button
+                type="button"
+                aria-pressed={deskDrawerOpen}
+                aria-label="Toggle Technical Desk panel"
+                onClick={() => setDeskDrawerOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-semibold xl:hidden ${
+                  deskDrawerOpen
+                    ? 'border-accent-sky/55 bg-accent-sky/15 text-accent-sky'
+                    : 'border-hairline bg-canvas text-fg-secondary hover:text-fg-primary'
+                }`}
+              >
+                <PanelRight className="h-3 w-3" aria-hidden="true" />
+                Desk
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Chart Canvas */}
-        <div className="flex-1 bg-[#0B0F14]">
+        {/* Chart Canvas (flex-fills viewport height cleanly) */}
+        <div className="flex min-h-[340px] flex-1 flex-col bg-canvas">
           {pairs.error ? (
             <div className="p-4">
               <QueryPanelState
@@ -212,28 +241,54 @@ export function MarketsPage() {
               />
             </div>
           ) : (
-            <div className={splitMtf ? 'grid grid-cols-1 divide-y divide-[#2A3444] xl:grid-cols-2 xl:divide-x xl:divide-y-0' : ''}>
-              <CandlestickChart
-                candles={candles.data ?? []}
-                symbol={selectedSymbol}
-                timeframe={tf}
-                priceDigits={activeInst?.price_digits ?? 5}
-                liveTick={activeLiveTick}
-                srZones={analysis.data?.sr_zones}
-                indicators={indicators}
-                height={zenMode ? 680 : 480}
-              />
-              {splitMtf && (
+            <div
+              className={
+                splitMtf
+                  ? 'grid min-h-[340px] flex-1 grid-cols-1 divide-y divide-hairline xl:grid-cols-2 xl:divide-x xl:divide-y-0'
+                  : 'flex min-h-[340px] flex-1 flex-col'
+              }
+            >
+              <div className="flex min-h-[340px] flex-1 flex-col">
                 <CandlestickChart
-                  candles={secondaryCandles.data ?? []}
+                  candles={candles.data ?? []}
                   symbol={selectedSymbol}
-                  timeframe={secondaryTf}
+                  timeframe={tf}
                   priceDigits={activeInst?.price_digits ?? 5}
                   liveTick={activeLiveTick}
-                  srZones={secondaryAnalysis.data?.sr_zones}
+                  srZones={analysis.data?.sr_zones}
                   indicators={indicators}
-                  height={zenMode ? 680 : 480}
                 />
+              </div>
+              {splitMtf && (
+                <div className="flex min-h-[340px] flex-1 flex-col">
+                  {secondaryCandles.isLoading || secondaryCandles.error ? (
+                    <div className="p-4">
+                      <QueryPanelState
+                        isLoading={secondaryCandles.isLoading}
+                        error={secondaryCandles.error}
+                        onRetry={() => void secondaryCandles.refetch()}
+                        title={`${selectedSymbol} ${secondaryTf} Candles`}
+                      />
+                    </div>
+                  ) : secondaryCandles.data && secondaryCandles.data.length === 0 ? (
+                    <div className="p-4">
+                      <EmptyStateCard
+                        message={`No completed ${secondaryTf} candles yet`}
+                        detail="Higher timeframe bars populate automatically as candles close."
+                      />
+                    </div>
+                  ) : (
+                    <CandlestickChart
+                      candles={secondaryCandles.data ?? []}
+                      symbol={selectedSymbol}
+                      timeframe={secondaryTf}
+                      priceDigits={activeInst?.price_digits ?? 5}
+                      liveTick={activeLiveTick}
+                      srZones={secondaryAnalysis.data?.sr_zones}
+                      indicators={indicators}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -243,7 +298,7 @@ export function MarketsPage() {
         {!zenMode && <TerminalBottomDrawer session={session.data} />}
       </div>
 
-      {/* Right Technical Desk Rail */}
+      {/* Right Technical Desk Rail (pinned xl+) */}
       {!zenMode && (
         <div className="hidden xl:block xl:w-72 xl:shrink-0">
           <TechnicalDeskRail
@@ -255,6 +310,28 @@ export function MarketsPage() {
             session={session.data}
           />
         </div>
+      )}
+
+      {/* Slide-over Technical Desk drawer on <1280px viewports */}
+      {!zenMode && deskDrawerOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setDeskDrawerOpen(false)}
+            className="fixed inset-0 z-20 bg-black/50 xl:hidden"
+          />
+          <div className="fixed inset-y-12 right-0 z-30 w-72 max-w-[calc(100%-2rem)] shadow-2xl xl:hidden">
+            <TechnicalDeskRail
+              symbol={selectedSymbol}
+              timeframe={tf}
+              instrument={activeInst}
+              liveTick={activeLiveTick}
+              analysis={analysis.data}
+              session={session.data}
+              onClose={() => setDeskDrawerOpen(false)}
+            />
+          </div>
+        </>
       )}
     </div>
   );
