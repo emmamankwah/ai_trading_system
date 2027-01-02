@@ -105,7 +105,8 @@ export function SignupPage() {
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Alex Morgan"
             aria-invalid={Boolean(fieldErrors.full_name) || undefined}
-            className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] placeholder:text-[#7D8A99]/70 focus:border-[#58A6FF]"
+            aria-describedby={fieldErrors.full_name ? 'signup-full-name-error' : undefined}
+            className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-fg-primary placeholder:text-fg-muted focus:border-accent-sky"
           />
         </FormField>
 
@@ -119,7 +120,8 @@ export function SignupPage() {
               onChange={(e) => setUsername(e.target.value)}
               placeholder="alex_demo"
               aria-invalid={Boolean(fieldErrors.username) || undefined}
-              className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] placeholder:text-[#7D8A99]/70 focus:border-[#58A6FF]"
+              aria-describedby={fieldErrors.username ? 'signup-username-error' : undefined}
+              className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-fg-primary placeholder:text-fg-muted focus:border-accent-sky"
             />
           </FormField>
 
@@ -132,7 +134,8 @@ export function SignupPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="alex@example.com"
               aria-invalid={Boolean(fieldErrors.email) || undefined}
-              className="w-full rounded-md border border-[#2A3444] bg-[#0B0F14] px-3 py-2 text-sm text-[#E6EDF3] placeholder:text-[#7D8A99]/70 focus:border-[#58A6FF]"
+              aria-describedby={fieldErrors.email ? 'signup-email-error' : undefined}
+              className="w-full rounded-md border border-hairline bg-canvas px-3 py-2 text-sm text-fg-primary placeholder:text-fg-muted focus:border-accent-sky"
             />
           </FormField>
         </div>
@@ -144,6 +147,7 @@ export function SignupPage() {
             autoComplete="new-password"
             placeholder="Create a strong password"
             invalid={Boolean(fieldErrors.password)}
+            describedBy={fieldErrors.password ? 'signup-password-error' : undefined}
             required
           />
         </FormField>
@@ -163,25 +167,28 @@ export function SignupPage() {
             autoComplete="new-password"
             placeholder="Re-enter your password"
             invalid={Boolean(fieldErrors.confirmPassword)}
+            describedBy={fieldErrors.confirmPassword ? 'signup-confirm-password-error' : undefined}
             required
           />
         </FormField>
-        <div className="flex items-start gap-2 rounded-md border border-[#3FB950]/35 bg-[#3FB950]/10 p-2.5 text-[11px] text-[#9AA7B4]">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#3FB950]" aria-hidden="true" />
+        <div className="flex items-start gap-2 rounded-md border border-gov-positive/35 bg-gov-positive/10 p-2.5 text-[11px] text-fg-secondary">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gov-positive" aria-hidden="true" />
           <span>
-            Role assigned on verification: <strong className="text-[#3FB950]">viewer</strong>{' '}
+            Role assigned on verification: <strong className="text-gov-positive">viewer</strong>{' '}
             (read-only). Operator actions require out-of-band provisioning.
           </span>
         </div>
 
         <div className="space-y-1">
-          <label className="flex cursor-pointer items-start gap-2 text-xs text-[#9AA7B4]">
+          <label className="flex cursor-pointer items-start gap-2 text-xs text-fg-secondary">
             <input
               id="signup-terms"
               type="checkbox"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 rounded border-[#2A3444] bg-[#0B0F14] accent-[#58A6FF]"
+              aria-invalid={Boolean(fieldErrors.accepted_demo_terms) || undefined}
+              aria-describedby={fieldErrors.accepted_demo_terms ? 'signup-terms-error' : undefined}
+              className="mt-0.5 h-3.5 w-3.5 rounded border-hairline bg-canvas accent-accent-primary"
             />
             <span>
               I acknowledge this platform operates in <strong>DEMO MODE ONLY</strong> with zero real
@@ -189,15 +196,15 @@ export function SignupPage() {
             </span>
           </label>
           {fieldErrors.accepted_demo_terms && (
-            <p role="alert" className="text-[11px] font-medium text-[#F85149]">
+            <p id="signup-terms-error" role="alert" className="text-[11px] font-medium text-gov-negative">
               {fieldErrors.accepted_demo_terms}
             </p>
           )}
         </div>
         {serverError?.toLowerCase().includes('already') && (
-          <p className="text-[11px] text-[#9AA7B4]">
+          <p className="text-[11px] text-fg-secondary">
             Already own this account?{' '}
-            <Link to="/forgot-password" className="text-[#58A6FF] hover:underline">
+            <Link to="/forgot-password" className="text-accent-sky hover:underline">
               Recover password
             </Link>
           </p>
@@ -207,7 +214,7 @@ export function SignupPage() {
           type="submit"
           disabled={submitting}
           aria-busy={submitting}
-          className="w-full rounded-md bg-[#58A6FF] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition-colors hover:bg-[#79B8FF] disabled:opacity-50"
+          className="w-full rounded-md bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-accent-primary-hover disabled:opacity-50"
         >
           {submitting ? 'Creating account...' : 'Create Account & Send OTP'}
         </button>
