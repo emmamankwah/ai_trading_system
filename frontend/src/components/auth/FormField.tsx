@@ -22,10 +22,10 @@ export function FormField({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-medium text-[#9AA7B4]">
+        <label htmlFor={id} className="text-xs font-medium text-fg-secondary">
           {label}
           {required && (
-            <span className="ml-1 text-[#F85149]" aria-hidden="true">
+            <span className="ml-1 text-gov-negative" aria-hidden="true">
               *
             </span>
           )}
@@ -34,11 +34,11 @@ export function FormField({
       </div>
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-[11px] font-medium text-[#F85149]">
+        <p id={`${id}-error`} role="alert" className="text-[11px] font-medium text-gov-negative">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-[11px] text-[#7D8A99]">
+        <p id={`${id}-hint`} className="text-[11px] text-fg-muted">
           {hint}
         </p>
       ) : null}
