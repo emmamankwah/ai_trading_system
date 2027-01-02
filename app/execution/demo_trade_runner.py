@@ -18,7 +18,8 @@ from app.agents.state_summary import StateSummaryBuilder
 from app.agents.technical_agent import TechnicalAnalysisAgent
 from app.analysis.indicators import atr, bollinger_bands, ema, macd, rsi
 from app.analysis.snapshot import build_technical_snapshot
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol, InMemoryAuditLog
+from app.db.trading_repo import TradingRepository
 from app.domain.enums import ExecutionMode, KillSwitchState, Side, Timeframe
 from app.domain.market import CandleEvent, EconomicEventDTO, TickEvent
 from app.domain.risk import REQUIRED_REARM_PHRASE
@@ -120,9 +121,11 @@ class DemoTradeRunner:
         sentinel_path: Path,
         model_dir: Path | None = None,
         output_json_path: Path | None = None,
+        audit_log: AuditLogProtocol | None = None,
+        trading_repo: TradingRepository | None = None,
     ) -> TradeExecutionReportDTO:
         cfg = self._cfg
-        audit = InMemoryAuditLog()
+        audit: AuditLogProtocol = audit_log or InMemoryAuditLog()
         ks = KillSwitchController(
             sentinel_path=sentinel_path,
             audit_log=audit,
@@ -243,6 +246,8 @@ class DemoTradeRunner:
         )
         if proposal is None:
             raise RuntimeError(f"Expected actionable BUY/SELL proposal, got HOLD: {fusion.reasons}")
+        if trading_repo is not None:
+            trading_repo.record_proposal(proposal)
         evaluator = DeterministicStrategyEvaluator()
         evaluation = evaluator.evaluate(
             proposal=proposal,
@@ -251,6 +256,8 @@ class DemoTradeRunner:
             instrument=inst,
             now_utc=entry_time,
         )
+        if trading_repo is not None:
+            trading_repo.record_evaluation(evaluation)
         if evaluation.verdict != "PASS":
             raise RuntimeError(f"Independent evaluator rejected proposal: {evaluation.fail_codes}")
 
@@ -271,7 +278,13 @@ class DemoTradeRunner:
             commission_per_lot=cfg.commission_per_lot,
             slippage_pips=cfg.slippage_pips,
         )
-        om = OrderManager(adapter=sim, portfolio_manager=pm, audit_log=audit)
+        om = OrderManager(
+            adapter=sim,
+            portfolio_manager=pm,
+            audit_log=audit,
+            trading_repo=trading_repo,
+            broker_account_id="PAPER_SIM",
+        )
 
         decision, token = re.evaluate(
             proposal=proposal,
@@ -282,6 +295,8 @@ class DemoTradeRunner:
             now_utc=entry_time,
             news_blackout_active=fa.news_blackout_active,
         )
+        if trading_repo is not None:
+            trading_repo.record_risk_decision(decision)
         if decision.verdict != "APPROVED" or token is None:
             raise RuntimeError(f"Risk Engine rejected proposal: {decision.rejection_codes}")
 
