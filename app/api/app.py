@@ -30,9 +30,11 @@ from app.api.ws import WsConnectionHub
 from app.api.ws import router as ws_router
 from app.core.config import ApiControlSettings
 from app.core.event_bus import AsyncIOEventBus
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol, InMemoryAuditLog
+from app.db.audit_repo import PersistentAuditLog
 from app.db.auth_repo import PostgresAuthRepository
 from app.db.base import create_engine_and_session
+from app.db.trading_repo import PersistentTradingRepository, TradingRepository
 from app.domain.api_models import ApiErrorResponse
 from app.domain.enums import ExecutionMode, KillSwitchState, OrderStatus, Role, Timeframe
 from app.execution.adapter import ExecutionAdapter
@@ -58,12 +60,31 @@ def create_app(
     settings: ApiControlSettings | None = None,
     auth_service: AuthService | None = None,
     kill_switch: KillSwitchController | None = None,
-    audit_log: InMemoryAuditLog | None = None,
+    audit_log: AuditLogProtocol | None = None,
     otp_mailer: OtpMailer | None = None,
+    trading_repo: TradingRepository | None = None,
 ) -> FastAPI:
     """Create the Mission 001 FastAPI control-plane application."""
     cfg = settings or ApiControlSettings()
-    audit = audit_log or InMemoryAuditLog()
+    effective_db_url = cfg.effective_database_url()
+    persistent_audit: PersistentAuditLog | None = None
+    if audit_log is not None:
+        audit: AuditLogProtocol = audit_log
+    elif effective_db_url is not None:
+        persistent_audit = PersistentAuditLog(effective_db_url.get_secret_value())
+        audit = persistent_audit
+    else:
+        audit = InMemoryAuditLog()
+
+    persistent_trading: PersistentTradingRepository | None = None
+    if trading_repo is not None:
+        resolved_trading_repo: TradingRepository | None = trading_repo
+    elif effective_db_url is not None:
+        persistent_trading = PersistentTradingRepository(effective_db_url.get_secret_value())
+        resolved_trading_repo = persistent_trading
+    else:
+        resolved_trading_repo = None
+
     ks = kill_switch or KillSwitchController(
         sentinel_path=cfg.kill_switch_sentinel_path,
         audit_log=audit,
@@ -72,8 +93,8 @@ def create_app(
     db_engine: AsyncEngine | None = None
     if auth_service is not None:
         auth = auth_service
-    elif cfg.database_url is not None:
-        db_engine, session_maker = create_engine_and_session(cfg.database_url.get_secret_value())
+    elif effective_db_url is not None:
+        db_engine, session_maker = create_engine_and_session(effective_db_url.get_secret_value())
         auth = AuthService(repo=PostgresAuthRepository(session_maker))
     else:
         auth = AuthService()
@@ -161,6 +182,10 @@ def create_app(
                     pass
             if db_engine is not None:
                 await db_engine.dispose()
+            if persistent_trading is not None:
+                persistent_trading.close()
+            if persistent_audit is not None:
+                persistent_audit.close()
 
     app = FastAPI(
         title="AI Forex Control Plane (DEMO ONLY)",
@@ -181,6 +206,13 @@ def create_app(
     app.state.calendar_guard = calendar_guard
     app.state.calendar_feed_worker = calendar_worker
     risk_policy = load_risk_policy()
+    if persistent_trading is not None:
+        persistent_trading.ensure_risk_policy(
+            policy_version_id=risk_policy.policy_version_id,
+            limits_json=risk_policy.model_dump(mode="json"),
+            approved_by_human=risk_policy.approved_by_human,
+            is_active=True,
+        )
     signing_key: Ed25519PrivateKey | None = None
     if cfg.risk_signing_private_key_b64 is not None:
         raw_priv = base64.b64decode(cfg.risk_signing_private_key_b64.get_secret_value())
@@ -223,8 +255,11 @@ def create_app(
         adapter=exec_adapter,
         portfolio_manager=portfolio_manager,
         audit_log=audit,
+        trading_repo=resolved_trading_repo,
+        broker_account_id=account_login,
     )
     app.state.order_manager = order_manager
+    app.state.trading_repo = resolved_trading_repo
     ta_service = TechnicalAnalysisService(
         market_store=market_store,
         event_bus=event_bus,
@@ -250,6 +285,7 @@ def create_app(
         calendar_guard=calendar_guard,
         automation_mode=cfg.automation_mode,
         notify_dashboard=_notify_dashboard,
+        trading_repo=resolved_trading_repo,
     )
     ta_service.register()
     position_monitor.register()
