@@ -1,4 +1,6 @@
+import Big from 'big.js';
 import { Link } from 'react-router-dom';
+import { SideBadge, SignedPnl } from '@/components/MarketBadges';
 import { TradeReportCard } from '@/components/reports';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
 import { KillSwitchBadge } from '@/components/StatusBadge';
