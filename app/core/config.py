@@ -5,11 +5,50 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote_plus
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.enums import ExecutionMode, Timeframe
+
+
+class DatabaseSettings(BaseSettings):
+    """Structured PostgreSQL connection parameters (alternative to a raw DSN URL)."""
+
+    model_config = SettingsConfigDict(env_prefix="DB_", extra="ignore")
+
+    host: str = "127.0.0.1"
+    port: int = Field(default=5432, ge=1, le=65535)
+    name: str | None = None
+    user: str | None = None
+    password: SecretStr | None = None
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.name and self.name.strip() and self.user and self.user.strip())
+
+    def to_async_url(self) -> SecretStr | None:
+        """Build an asyncpg SQLAlchemy URL from structured fields, or None if unset."""
+        if not self.name or not self.name.strip() or not self.user or not self.user.strip():
+            return None
+        user_enc = quote_plus(self.user.strip())
+        pwd = self.password.get_secret_value() if self.password is not None else ""
+        auth = f"{user_enc}:{quote_plus(pwd)}" if pwd else user_enc
+        db_name = quote_plus(self.name.strip())
+        return SecretStr(
+            f"postgresql+asyncpg://{auth}@{self.host.strip()}:{self.port}/{db_name}"
+        )
+
+
+def resolve_database_url(
+    explicit_url: SecretStr | None = None,
+    db_settings: DatabaseSettings | None = None,
+) -> SecretStr | None:
+    """Return explicit DSN if provided, otherwise build one from DB_* fields."""
+    if explicit_url is not None and explicit_url.get_secret_value().strip():
+        return explicit_url
+    return (db_settings or DatabaseSettings()).to_async_url()
 
 
 class AgentRuntimeSettings(BaseSettings):
@@ -129,3 +168,7 @@ class ApiControlSettings(BaseSettings):
         if self.smtp_password is None or not self.smtp_password.get_secret_value().strip():
             raise ValueError("API_SMTP_PASSWORD is required when API_SMTP_ENABLED=true")
         return self
+
+    def effective_database_url(self) -> SecretStr | None:
+        """Return API_DATABASE_URL if set, otherwise build from DB_HOST/PORT/NAME/USER/PASSWORD."""
+        return resolve_database_url(self.database_url)
