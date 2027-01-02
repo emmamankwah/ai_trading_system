@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Columns2, Maximize2, Minimize2 } from 'lucide-react';
+import { Columns2, Maximize2, Minimize2, PanelRight } from 'lucide-react';
 import { CandlestickChart, type IndicatorConfig } from '@/components/CandlestickChart';
 import { MarketWatchRail } from '@/components/MarketWatchRail';
 import { EmptyStateCard, QueryPanelState } from '@/components/StatePanel';
