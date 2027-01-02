@@ -12,29 +12,33 @@ export function AuthStepIndicator({ steps, currentStep }: AuthStepIndicatorProps
         const done = idx < currentStep;
         const active = idx === currentStep;
         return (
-          <li key={label} className="flex flex-1 items-center gap-2">
+          <li
+            key={label}
+            aria-current={active ? 'step' : undefined}
+            className="flex flex-1 items-center gap-2"
+          >
             <span
               className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold ${
                 done
-                  ? 'border-[#3FB950] bg-[#3FB950]/15 text-[#3FB950]'
+                  ? 'border-gov-positive bg-gov-positive/15 text-gov-positive'
                   : active
-                    ? 'border-[#58A6FF] bg-[#58A6FF]/15 text-[#58A6FF]'
-                    : 'border-[#2A3444] bg-[#0B0F14] text-[#7D8A99]'
+                    ? 'border-accent-sky bg-accent-sky/15 text-accent-sky'
+                    : 'border-hairline bg-canvas text-fg-muted'
               }`}
-              aria-current={active ? 'step' : undefined}
             >
               {done ? <Check className="h-3 w-3" aria-hidden="true" /> : idx + 1}
             </span>
             <span
               className={`truncate text-[11px] font-medium ${
-                active ? 'text-[#E6EDF3]' : done ? 'text-[#9AA7B4]' : 'text-[#7D8A99]'
+                active ? 'text-fg-primary' : done ? 'text-fg-secondary' : 'text-fg-muted'
               }`}
             >
               {label}
+              {done && <span className="sr-only"> (completed)</span>}
             </span>
             {idx < steps.length - 1 && (
               <span
-                className={`hidden h-px flex-1 sm:block ${done ? 'bg-[#3FB950]/60' : 'bg-[#2A3444]'}`}
+                className={`hidden h-px flex-1 sm:block ${done ? 'bg-gov-positive/60' : 'bg-hairline'}`}
                 aria-hidden="true"
               />
             )}
