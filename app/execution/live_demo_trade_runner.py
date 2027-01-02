@@ -28,7 +28,8 @@ from app.agents.state_summary import StateSummaryBuilder
 from app.agents.technical_agent import TechnicalAnalysisAgent
 from app.analysis.indicators import atr, bollinger_bands, ema, macd, rsi
 from app.analysis.snapshot import build_technical_snapshot
-from app.db.audit import InMemoryAuditLog
+from app.db.audit import AuditLogProtocol, InMemoryAuditLog
+from app.db.trading_repo import TradingRepository
 from app.domain.enums import ExecutionMode, KillSwitchState, OrderStatus, Timeframe
 from app.domain.market import CandleEvent, InstrumentDTO, TickEvent
 from app.domain.risk import REQUIRED_REARM_PHRASE
