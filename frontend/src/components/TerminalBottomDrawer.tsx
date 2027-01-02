@@ -20,9 +20,9 @@ interface Props {
 
 function impactBadgeClass(impact: string): string {
   const upper = impact.toUpperCase();
-  if (upper === 'HIGH') return 'bg-[#F85149]/15 text-[#F85149]';
-  if (upper === 'MEDIUM') return 'bg-[#D29922]/15 text-[#D29922]';
-  return 'bg-[#2A3444] text-[#9AA7B4]';
+  if (upper === 'HIGH') return 'bg-gov-negative/15 text-gov-negative';
+  if (upper === 'MEDIUM') return 'bg-gov-warning/15 text-gov-warning';
+  return 'bg-hairline text-fg-secondary';
 }
 
 /**
@@ -41,43 +41,43 @@ export function TerminalBottomDrawer({ session }: Props) {
   const verdCount = verdicts.data?.items.length ?? 0;
 
   return (
-    <section className="flex shrink-0 flex-col border-t border-[#2A3444] bg-[#0E141C]">
+    <section className="flex shrink-0 flex-col border-t border-hairline bg-surface-1">
       <Tabs.Root defaultValue="calendar" className="flex flex-col">
-        <div className="flex h-9 items-center justify-between border-b border-[#2A3444] px-2">
-          <Tabs.List className="flex items-center gap-1">
+        <div className="flex h-9 items-center justify-between border-b border-hairline px-2">
+          <Tabs.List className="flex items-center gap-1 overflow-x-auto">
             <Tabs.Trigger
               value="positions"
               onClick={() => setExpanded(true)}
-              className="rounded px-2.5 py-1 text-[11px] font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+              className="shrink-0 rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-fg-secondary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
             >
               Positions ({posCount})
             </Tabs.Trigger>
             <Tabs.Trigger
               value="orders"
               onClick={() => setExpanded(true)}
-              className="rounded px-2.5 py-1 text-[11px] font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+              className="shrink-0 rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-fg-secondary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
             >
               Orders ({ordCount})
             </Tabs.Trigger>
             <Tabs.Trigger
               value="calendar"
               onClick={() => setExpanded(true)}
-              className="rounded px-2.5 py-1 text-[11px] font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+              className="shrink-0 rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-fg-secondary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
             >
               Calendar ({calCount})
             </Tabs.Trigger>
             <Tabs.Trigger
               value="verdicts"
               onClick={() => setExpanded(true)}
-              className="rounded px-2.5 py-1 text-[11px] font-medium text-[#9AA7B4] data-[state=active]:bg-[#1A2230] data-[state=active]:text-[#E6EDF3]"
+              className="shrink-0 rounded px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-fg-secondary data-[state=active]:bg-surface-2 data-[state=active]:text-accent-sky"
             >
               Risk Verdicts ({verdCount})
             </Tabs.Trigger>
           </Tabs.List>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {session?.active_blackout && (
-              <span className="hidden rounded border border-[#D29922]/40 bg-[#D29922]/15 px-2 py-0.5 text-[10px] font-medium text-[#D29922] sm:inline">
+              <span className="hidden rounded border border-gov-warning/45 bg-gov-warning/12 px-2 py-0.5 text-[11px] font-medium text-gov-warning sm:inline">
                 {session.active_blackout.label}
               </span>
             )}
@@ -85,15 +85,19 @@ export function TerminalBottomDrawer({ session }: Props) {
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-label={expanded ? 'Collapse terminal drawer' : 'Expand terminal drawer'}
-              className="rounded p-1 text-[#9AA7B4] hover:bg-[#1A2230] hover:text-[#E6EDF3]"
+              className="rounded p-1 text-fg-secondary hover:bg-surface-2 hover:text-fg-primary"
             >
-              {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+              {expanded ? (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
             </button>
           </div>
         </div>
 
         {expanded && (
-          <div className="h-48 overflow-auto p-2.5">
+          <div className="h-44 overflow-auto p-2.5">
             <Tabs.Content value="positions">
               {positions.isLoading || positions.error ? (
                 <QueryPanelState
@@ -105,8 +109,8 @@ export function TerminalBottomDrawer({ session }: Props) {
               ) : !positions.data || positions.data.length === 0 ? (
                 <EmptyStateCard message="No open demo positions" />
               ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <table className="w-full min-w-[580px] text-left text-xs">
+                  <thead className="border-b border-hairline text-fg-secondary">
                     <tr>
                       <th className="py-1 pr-3">Symbol</th>
                       <th className="py-1 pr-3">Side</th>
@@ -119,14 +123,29 @@ export function TerminalBottomDrawer({ session }: Props) {
                   </thead>
                   <tbody>
                     {positions.data.map((pos) => (
-                      <tr key={pos.position_id} className="border-b border-[#1D2633]">
-                        <td className="py-1 pr-3 font-medium">{pos.symbol}</td>
-                        <td className="py-1 pr-3">{pos.side}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">{pos.remaining_lot}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">{pos.entry_price}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">{pos.current_sl}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">{pos.current_tp}</td>
-                        <td className="py-1 text-right font-mono-num">{pos.unrealized_pnl}</td>
+                      <tr
+                        key={pos.position_id}
+                        className="border-b border-hairline/60 hover:bg-surface-2/45"
+                      >
+                        <td className="py-1.5 pr-3 font-medium text-fg-primary">{pos.symbol}</td>
+                        <td className="py-1.5 pr-3">
+                          <SideBadge side={pos.side} />
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-primary">
+                          {pos.remaining_lot}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-primary">
+                          {pos.entry_price}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-secondary">
+                          {pos.current_sl}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-secondary">
+                          {pos.current_tp}
+                        </td>
+                        <td className="py-1.5 text-right">
+                          <SignedPnl value={pos.unrealized_pnl} ccy="USD" />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -145,8 +164,8 @@ export function TerminalBottomDrawer({ session }: Props) {
               ) : !orders.data || orders.data.items.length === 0 ? (
                 <EmptyStateCard message="No demo orders recorded yet" />
               ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <table className="w-full min-w-[600px] text-left text-xs">
+                  <thead className="border-b border-hairline text-fg-secondary">
                     <tr>
                       <th className="py-1 pr-3">Client ID</th>
                       <th className="py-1 pr-3">Symbol</th>
@@ -158,15 +177,24 @@ export function TerminalBottomDrawer({ session }: Props) {
                   </thead>
                   <tbody>
                     {orders.data.items.map((o) => (
-                      <tr key={o.order_id} className="border-b border-[#1D2633]">
-                        <td className="py-1 pr-3 font-mono-num">{o.client_order_id}</td>
-                        <td className="py-1 pr-3">{o.symbol}</td>
-                        <td className="py-1 pr-3">{o.side}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">{o.volume_lots}</td>
-                        <td className="py-1 pr-3">
+                      <tr
+                        key={o.order_id}
+                        className="border-b border-hairline/60 hover:bg-surface-2/45"
+                      >
+                        <td className="py-1.5 pr-3 font-mono-num text-fg-primary">
+                          {o.client_order_id}
+                        </td>
+                        <td className="py-1.5 pr-3 font-medium text-fg-primary">{o.symbol}</td>
+                        <td className="py-1.5 pr-3">
+                          <SideBadge side={o.side} />
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-primary">
+                          {o.volume_lots}
+                        </td>
+                        <td className="py-1.5 pr-3">
                           <OrderStatusBadge status={o.status} />
                         </td>
-                        <td className="py-1 font-mono-num text-[#9AA7B4]">
+                        <td className="py-1.5 font-mono-num text-fg-secondary">
                           {formatUtcShort(o.updated_at_utc)}
                         </td>
                       </tr>
@@ -188,7 +216,7 @@ export function TerminalBottomDrawer({ session }: Props) {
                 <EmptyStateCard message="No economic calendar events loaded yet" />
               ) : (
                 <table className="w-full min-w-[700px] text-left text-xs">
-                  <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                  <thead className="border-b border-hairline text-fg-secondary">
                     <tr>
                       <th className="py-1 pr-3">Time (UTC)</th>
                       <th className="py-1 pr-3">CCY</th>
@@ -203,32 +231,35 @@ export function TerminalBottomDrawer({ session }: Props) {
                   </thead>
                   <tbody>
                     {calendar.data.map((ev) => (
-                      <tr key={ev.event_id} className="border-b border-[#1D2633]">
-                        <td className="py-1 pr-3 font-mono-num text-[#9AA7B4]">
+                      <tr
+                        key={ev.event_id}
+                        className="border-b border-hairline/60 hover:bg-surface-2/45"
+                      >
+                        <td className="py-1.5 pr-3 font-mono-num text-fg-secondary">
                           {formatUtcShort(ev.scheduled_time_utc)}
                         </td>
-                        <td className="py-1 pr-3 font-semibold text-[#E6EDF3]">{ev.currency}</td>
-                        <td className="py-1 pr-3">
+                        <td className="py-1.5 pr-3 font-semibold text-fg-primary">{ev.currency}</td>
+                        <td className="py-1.5 pr-3">
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${impactBadgeClass(ev.impact)}`}
+                            className={`rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase ${impactBadgeClass(ev.impact)}`}
                           >
                             {ev.impact}
                           </span>
                         </td>
-                        <td className="py-1 pr-3 text-[#E6EDF3]">{ev.title}</td>
-                        <td className="py-1 pr-3 text-[#9AA7B4]">{ev.category}</td>
-                        <td className="py-1 pr-3 font-mono-num text-[#9AA7B4]">
+                        <td className="py-1.5 pr-3 text-fg-primary">{ev.title}</td>
+                        <td className="py-1.5 pr-3 text-fg-secondary">{ev.category}</td>
+                        <td className="py-1.5 pr-3 font-mono-num text-fg-secondary">
                           {ev.blackout_start_utc && ev.blackout_end_utc
                             ? `${formatUtcTime(ev.blackout_start_utc)}–${formatUtcTime(ev.blackout_end_utc)}`
                             : '—'}
                         </td>
-                        <td className="py-1 pr-3 text-right font-mono-num text-[#9AA7B4]">
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-secondary">
                           {ev.forecast ?? '—'}
                         </td>
-                        <td className="py-1 pr-3 text-right font-mono-num text-[#9AA7B4]">
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-secondary">
                           {ev.previous ?? '—'}
                         </td>
-                        <td className="py-1 text-right font-mono-num text-[#E6EDF3]">
+                        <td className="py-1.5 text-right font-mono-num text-fg-primary">
                           {ev.actual ?? '—'}
                         </td>
                       </tr>
@@ -249,8 +280,8 @@ export function TerminalBottomDrawer({ session }: Props) {
               ) : !verdicts.data || verdicts.data.items.length === 0 ? (
                 <EmptyStateCard message="No risk decisions recorded yet" />
               ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[#2A3444] text-[#9AA7B4]">
+                <table className="w-full min-w-[600px] text-left text-xs">
+                  <thead className="border-b border-hairline text-fg-secondary">
                     <tr>
                       <th className="py-1 pr-3">Time (UTC)</th>
                       <th className="py-1 pr-3">Pair</th>
@@ -263,27 +294,34 @@ export function TerminalBottomDrawer({ session }: Props) {
                   </thead>
                   <tbody>
                     {verdicts.data.items.map((v) => (
-                      <tr key={v.decision_id} className="border-b border-[#1D2633]">
-                        <td className="py-1 pr-3 font-mono-num text-[#9AA7B4]">
+                      <tr
+                        key={v.decision_id}
+                        className="border-b border-hairline/60 hover:bg-surface-2/45"
+                      >
+                        <td className="py-1.5 pr-3 font-mono-num text-fg-secondary">
                           {formatUtcShort(v.decided_at_utc)}
                         </td>
-                        <td className="py-1 pr-3 font-medium">{v.symbol}</td>
-                        <td className="py-1 pr-3">{v.side}</td>
+                        <td className="py-1.5 pr-3 font-medium text-fg-primary">{v.symbol}</td>
+                        <td className="py-1.5 pr-3">
+                          <SideBadge side={v.side} />
+                        </td>
                         <td
-                          className={`py-1 pr-3 font-semibold ${
-                            v.verdict === 'APPROVED' ? 'text-[#26A69A]' : 'text-[#EF5350]'
+                          className={`py-1.5 pr-3 font-semibold ${
+                            v.verdict === 'APPROVED' ? 'text-gov-positive' : 'text-gov-negative'
                           }`}
                         >
                           {v.verdict}
                         </td>
-                        <td className="py-1 pr-3 font-mono-num">{v.primary_code ?? '—'}</td>
-                        <td className="py-1 pr-3 text-right font-mono-num">
+                        <td className="py-1.5 pr-3 font-mono-num text-fg-secondary">
+                          {v.primary_code ?? '—'}
+                        </td>
+                        <td className="py-1.5 pr-3 text-right font-mono-num text-fg-primary">
                           {v.approved_lot_size ?? '—'}
                         </td>
-                        <td className="py-1 text-right">
+                        <td className="py-1.5 text-right">
                           <Link
                             to={`?inspect=${v.correlation_id}`}
-                            className="text-[#58A6FF] hover:underline"
+                            className="text-accent-sky hover:underline"
                           >
                             Inspect ↗
                           </Link>
